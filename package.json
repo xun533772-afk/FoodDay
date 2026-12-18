@@ -1,0 +1,41 @@
+{
+  "name": "foodday",
+  "version": "0.0.0-phase0",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "build:h5": "uni build -p h5 && node tools/pwa.mjs",
+    "build:mp-weixin": "uni build -p mp-weixin",
+    "lint": "biome lint src tests tools prototype vite.config.ts",
+    "typecheck": "vue-tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node --test tests/browser.mjs",
+    "probe:mail": "node tools/mail-probe.mjs",
+    "test:mail": "node --test tests/mail-browser.mjs",
+    "probe:network": "node tools/network.mjs",
+    "probe:cloud": "node tools/cloud-probe.mjs",
+    "build:pages": "node tools/build-pages.mjs",
+    "preview": "vite preview --host 127.0.0.1 --outDir dist/build/h5"
+  },
+  "dependencies": {
+    "@dcloudio/uni-app": "3.0.0-5030920261208003",
+    "@dcloudio/uni-components": "3.0.0-5030920261208003",
+    "@dcloudio/uni-h5": "3.0.0-5030920261208003",
+    "@dcloudio/uni-mp-weixin": "3.0.0-5030920261208003",
+    "vue": "3.5.47",
+    "vue-i18n": "11.5.2"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@dcloudio/types": "3.4.31",
+    "@dcloudio/uni-cli-shared": "3.0.0-5030920261208003",
+    "@dcloudio/vite-plugin-uni": "3.0.0-5030920261208003",
+    "@electric-sql/pglite": "0.6.3",
+    "@types/node": "24.10.1",
+    "@vue/runtime-core": "3.5.47",
+    "playwright-core": "1.66.0",
+    "typescript": "5.9.3",
+    "vite": "6.4.6",
+    "vue-tsc": "3.4.2"
+  }
+}

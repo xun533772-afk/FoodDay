@@ -1,0 +1,4 @@
+{
+  "pages": [{ "path": "pages/TechProbe", "style": { "navigationStyle": "custom" } }],
+  "globalStyle": { "backgroundColor": "#F8F5EE" }
+}
