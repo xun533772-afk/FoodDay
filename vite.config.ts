@@ -29,7 +29,7 @@ export default defineConfig(({ mode, isPreview }) => {
     throw Error('Expected a Supabase project URL and publishable key only')
   }
   return {
-    base: githubPages ? '/foodday/' : '/',
+    base: githubPages ? '/FoodDay/' : '/',
     define: githubPages
       ? {
           'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(''),
@@ -39,3 +39,4 @@ export default defineConfig(({ mode, isPreview }) => {
     plugins: [uni(), process.env.FOODDAY_BUNDLE_PROBE === '1' && bundleProbe],
   }
 })
+

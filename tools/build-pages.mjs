@@ -12,4 +12,5 @@ if (built.status !== 0) process.exit(built.status ?? 1)
 const pwa = spawnSync(process.execPath, ['tools/pwa.mjs'], { env, stdio: 'inherit' })
 if (pwa.status !== 0) process.exit(pwa.status ?? 1)
 await writeFile('dist/build/h5/.nojekyll', '')
-console.log('GitHub Pages safe demo built at /foodday/ with no Supabase credentials or email callback page.')
+console.log('GitHub Pages safe demo built at /FoodDay/ with no Supabase credentials or email callback page.')
+

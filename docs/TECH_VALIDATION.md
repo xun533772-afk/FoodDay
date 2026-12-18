@@ -404,3 +404,7 @@ GitHub 官方页面指出 Pages 适用于公开仓库，项目站默认路径包
 ### 公开包测试依赖修复（2026-12-18）
 
 进一步检查 Actions 的 `pnpm test` 依赖后发现，`tests/auth.test.mjs`、`tests/db.test.mjs` 和 `tests/cloud-sql.test.mjs` 直接引用 `prototype/` 中的网关和 SQL 夹具。此前为降低公开实验入口风险而排除该目录，会使公开包测试不完整。已复核 `prototype/` 未包含真实密钥、账号、业务数据或备份，并将其作为阶段 0测试源码纳入上传包。`build:pages` 仍只生成并上传 `dist/build/h5`，不会发布 `prototype/`。线上 Actions 需在同步最新上传包后重新运行确认。
+
+### GitHub Pages 空白页修复记录（2026-12-18）
+
+用户确认 Pages 已部署成功，但访问 `https://xun533772-afk.github.io/FoodDay/` 显示空白。使用只读 HTTP 检查和本机 Chrome 自动化复现：HTML 返回 200；页面请求 `/foodday/assets/...` 与 `/foodday/sw.js` 均返回 404，DOM 仍为空。原因是 GitHub 仓库及 Pages 项目路径为大小写敏感的 `/FoodDay/`，而 Vite `base`、PWA manifest/start/cache 路径误设成小写 `/foodday/`。已将 `vite.config.ts`、`tools/pwa.mjs` 与构建成功提示统一改为 `/FoodDay/`。修复后本地构建与 Pages 资源地址需再次验证；变更尚未推送，线上页面需用户同步上传后重新部署。截图中的 Node.js 20 deprecation 为 warning，不是空白页原因。

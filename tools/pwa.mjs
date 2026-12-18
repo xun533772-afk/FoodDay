@@ -35,7 +35,7 @@ function icon(n) {
   ])
 }
 const out = 'dist/build/h5/'
-const base = process.env.FOODDAY_GITHUB_PAGES === '1' ? '/foodday/' : '/'
+const base = process.env.FOODDAY_GITHUB_PAGES === '1' ? '/FoodDay/' : '/'
 const diskPath = (url) => `${out}${url.slice(base.length)}`
 const icons = []
 for (const n of [192, 512]) {
@@ -82,3 +82,4 @@ await writeFile(
   `const version='foodday-p0-${version}', base=${JSON.stringify(base)}, paths=${JSON.stringify(paths)};\n${worker}`,
 )
 console.log(`PWA ${version}, ${paths.length} static files`)
+

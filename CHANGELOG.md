@@ -50,3 +50,5 @@
 - 2026-12-18 修复公开 GitHub 上传包的 Pages 构建失败：上传包按安全边界排除了 `prototype/`，但 `lint` 脚本仍引用该目录，导致 Actions 在 `pnpm lint` 阶段退出码 1。将公开构建 lint 范围调整为已上传的 `src`、`tests`、`tools` 和 `vite.config.ts`；阶段 0原型仍保留在本地项目中，不进入公开 Pages 包。
 
 - 2026-12-18 修复公开 GitHub 上传包的 CI 依赖不一致：`tests/` 中的阶段 0单元测试引用 `prototype/`，而上传包此前排除了该目录，导致测试阶段会因模块或夹具缺失失败。经敏感信息复核后，将无真实凭证的 `prototype/` 测试源码纳入公开源码包；Pages 构建仍只上传 `dist/build/h5`，不会部署测试页面或邮箱认证页面。
+
+- 2026-12-18 修复 GitHub Pages 空白页：公开仓库实际名为 `FoodDay`，项目 Pages 路径区分大小写；H5 的 Vite base、PWA 缓存路径此前误写为小写 `/foodday/`，线上 JS/CSS/Service Worker 均返回 404。统一改为 `/FoodDay/`，待重新部署并复核线上资源状态。
