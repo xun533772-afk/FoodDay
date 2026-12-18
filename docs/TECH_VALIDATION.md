@@ -396,3 +396,11 @@ GitHub 官方页面指出 Pages 适用于公开仓库，项目站默认路径包
 ### GitHub Actions Node 版本配置修复（2026-12-18）
 
 用户截图显示 Pages workflow 在 `actions/setup-node@v4` 失败，错误为 runner 找不到仓库根目录 `.node-version`。已将 `.github/workflows/pages.yml` 的 `node-version-file` 改为显式 `node-version: 24.24.0`，避免构建依赖上传时可能遗漏的点文件；本地 `.node-version` 仍保留供本地开发使用。修复已同步到独立 GitHub 上传目录。该错误只阻断 Actions build，后续 lint、typecheck、测试和部署步骤因此未运行。当前尚未推送或重跑 GitHub workflow，线上结果仍为 NOT RUN；需将更新后的文件提交到 `main` 后重新运行 workflow。
+
+### 公开上传包 lint 范围修复（2026-12-18）
+
+结合 Actions 失败记录和上传包内容复核，发现公开包不包含 `prototype/`，但 `package.json` 的 lint 命令仍引用该目录，导致 `pnpm lint` 可能因路径不存在而退出码 1。已将 lint 范围改为公开包实际包含的 `src`、`tests`、`tools` 和 `vite.config.ts`。本地原型目录没有删除，仍可在本地项目中单独检查。截图中的 Node.js 20 deprecation 属于 warning，不是本次构建失败的直接原因。修复后仍需提交并重新运行 Actions 验证。
+
+### 公开包测试依赖修复（2026-12-18）
+
+进一步检查 Actions 的 `pnpm test` 依赖后发现，`tests/auth.test.mjs`、`tests/db.test.mjs` 和 `tests/cloud-sql.test.mjs` 直接引用 `prototype/` 中的网关和 SQL 夹具。此前为降低公开实验入口风险而排除该目录，会使公开包测试不完整。已复核 `prototype/` 未包含真实密钥、账号、业务数据或备份，并将其作为阶段 0测试源码纳入上传包。`build:pages` 仍只生成并上传 `dist/build/h5`，不会发布 `prototype/`。线上 Actions 需在同步最新上传包后重新运行确认。

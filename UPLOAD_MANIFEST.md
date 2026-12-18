@@ -7,14 +7,16 @@
 - Uni-app、Vue 3、TypeScript 最小技术验证源码
 - GitHub Pages 安全静态演示工作流
 - 本地测试、浏览器测试及恢复演练脚本
+- `prototype/` 阶段 0测试源码和合成夹具
 - 产品、业务规则、架构、数据库、部署、测试和阶段 0验证文档
 - 不含真实 Supabase 密钥、账号、业务数据、用户图片或备份
+
+`prototype/` 只作为源码和测试依赖上传。`pnpm build:pages` 只生成并上传 `dist/build/h5`，不会把 `prototype/`、邮箱认证测试页或云端探测页面发布到 GitHub Pages。
 
 ## 明确排除
 
 - `.env.local`
 - `node_modules/`、`dist/`、`.pnpm-store/`、`.tmp/`、`test-results/`
-- `prototype/` 内的阶段 0云端权限和邮箱认证实验页面
 - 数据库转储、加密备份、恢复归档、日志和私密截图
 - Cloudflare、Netlify、Wrangler 专用配置
 

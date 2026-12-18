@@ -46,3 +46,7 @@
 - 2026-12-18 用户指定只使用 GitHub 与既有 Supabase 项目。移除 Wrangler/Cloudflare 及公开邮件回调打包方案；新增 GitHub Pages 无认证安全演示构建和 Actions workflow，强制不含 Supabase 公共配置及密码回调页面。按 GitHub Pages SaaS/敏感交易限制，正式登录网页不可部署于 Pages；此限制不阻塞获批后的 V0.1.0 本地开发。GitHub remote 尚未连接，Pages 线上部署 NOT RUN。
 
 - 2026-12-18 修复 GitHub Actions Pages 构建失败：`setup-node` 不再依赖可能因上传遗漏而缺失的 `.node-version`，改为在 workflow 中显式固定 Node.js 24.24.0；本地 `.node-version` 继续保留。同步更新仓库外上传副本。尚未重跑 GitHub Actions；需提交修复后由用户重新运行。
+
+- 2026-12-18 修复公开 GitHub 上传包的 Pages 构建失败：上传包按安全边界排除了 `prototype/`，但 `lint` 脚本仍引用该目录，导致 Actions 在 `pnpm lint` 阶段退出码 1。将公开构建 lint 范围调整为已上传的 `src`、`tests`、`tools` 和 `vite.config.ts`；阶段 0原型仍保留在本地项目中，不进入公开 Pages 包。
+
+- 2026-12-18 修复公开 GitHub 上传包的 CI 依赖不一致：`tests/` 中的阶段 0单元测试引用 `prototype/`，而上传包此前排除了该目录，导致测试阶段会因模块或夹具缺失失败。经敏感信息复核后，将无真实凭证的 `prototype/` 测试源码纳入公开源码包；Pages 构建仍只上传 `dist/build/h5`，不会部署测试页面或邮箱认证页面。
