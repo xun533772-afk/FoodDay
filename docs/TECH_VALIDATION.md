@@ -392,3 +392,7 @@ Cloudflare Workers Static Assets 官方说明静态资源请求和存储不另�
 GitHub 官方页面指出 Pages 适用于公开仓库，项目站默认路径包含仓库名；同一规则明确禁止以 Pages 托管 SaaS/在线业务，并不应进行发送密码等敏感事务。访客 IP 会由 GitHub 记录用于安全目的。见 [Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) 与 [What is Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)。Supabase `redirectTo` 必须与配置 allowlist 相符，生产推荐精确 URL；当前不会将 Supabase 回调改至 Pages。见 [Supabase Redirect URLs](https://supabase.com/docs/guides/auth/redirect-urls)。
 
 该平台限制不删除 PRD 中的网页账号、云同步、私有图片或其他功能，也不阻塞 V0.1.0 本地开发。阶段 0 报告更新完毕后等待用户确认；正式网页部署方案留待后续合规评估。云备份/微信延期节点沿用前述用户决策。
+
+### GitHub Actions Node 版本配置修复（2026-12-18）
+
+用户截图显示 Pages workflow 在 `actions/setup-node@v4` 失败，错误为 runner 找不到仓库根目录 `.node-version`。已将 `.github/workflows/pages.yml` 的 `node-version-file` 改为显式 `node-version: 24.24.0`，避免构建依赖上传时可能遗漏的点文件；本地 `.node-version` 仍保留供本地开发使用。修复已同步到独立 GitHub 上传目录。该错误只阻断 Actions build，后续 lint、typecheck、测试和部署步骤因此未运行。当前尚未推送或重跑 GitHub workflow，线上结果仍为 NOT RUN；需将更新后的文件提交到 `main` 后重新运行 workflow。
