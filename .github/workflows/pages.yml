@@ -25,7 +25,8 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/setup-node@v4
         with:
-          node-version-file: .node-version
+          # Keep the CI runtime explicit so builds do not depend on a hidden dotfile being uploaded.
+          node-version: 24.24.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm lint && pnpm typecheck && pnpm test && pnpm build:pages
