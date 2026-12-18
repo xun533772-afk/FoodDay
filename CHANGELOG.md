@@ -44,3 +44,5 @@
 - 2026-12-18 按用户新决策调整阶段 0 验收节点：本地合成数据恢复由用户接受；云端完整备份恢复延至正式上线前；微信真机/绑定/资格/域名延至 V0.7.0。新增 H5 静态邮件回调测试页和 `pnpm build:preview`。修复 GHSA-p2ph-7g93-hw3m 传递依赖至 `@intlify/message-resolver@9.1.11`，audit high/critical 清零。公网部署、真实 HTTPS 回调及中国大陆测试尚待用户账号与设备配合；V0.1.0 未获批准。
 
 - 2026-12-18 用户指定只使用 GitHub 与既有 Supabase 项目。移除 Wrangler/Cloudflare 及公开邮件回调打包方案；新增 GitHub Pages 无认证安全演示构建和 Actions workflow，强制不含 Supabase 公共配置及密码回调页面。按 GitHub Pages SaaS/敏感交易限制，正式登录网页不可部署于 Pages；此限制不阻塞获批后的 V0.1.0 本地开发。GitHub remote 尚未连接，Pages 线上部署 NOT RUN。
+
+- 2026-12-18 修复 GitHub Actions Pages 构建失败：`setup-node` 不再依赖可能因上传遗漏而缺失的 `.node-version`，改为在 workflow 中显式固定 Node.js 24.24.0；本地 `.node-version` 继续保留。同步更新仓库外上传副本。尚未重跑 GitHub Actions；需提交修复后由用户重新运行。
