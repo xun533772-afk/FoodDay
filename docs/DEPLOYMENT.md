@@ -92,3 +92,12 @@ GitHub Pages 只从源码构建 `dist/build/h5`。`迭代版本` 与 `本地支�
 GitHub Pages 仍使用无认证游客体验模式。优化后的 `Index.vue` 由 Pages 构建直接作为正式游客首页，`Preview.vue` 技术验证页继续保留。Pages 构建不注入真实 Supabase 配置，不发起 Auth 或数据库请求。
 
 本地 Pages 构建、私密路径扫描、游客搜索和本地偏好保存回归已通过。GitHub 线上页面需要用户手动更新上传副本后再验收，当前没有执行远程推送。
+
+## Pages 样式退化后的重新验收步骤
+
+1. 重新上传唯一目录 `C:\Users\EDY\Documents\APP\FoodDay\迭代版本\V0.1.0` 内的全部文件。
+2. 确认 GitHub Actions 使用最新提交并完成 `Deploy FoodDay V0.1.0 guest demo`。
+3. 打开 Pages 地址后按 `Ctrl+Shift+R` 强制刷新。
+4. 如果仍然显示旧样式，在 Chrome 开发者工具的 Application 页面中停止并删除 FoodDay 的 Service Worker，再清理该站点的 Cache Storage。
+5. 重新打开 Pages 地址，检查主按钮是否显示绿色背景和“开始点菜”文字，桌面导航是否在左侧。
+6. 不要把 `dist`、`node_modules`、`.env.local` 或本地支持资料上传到仓库。

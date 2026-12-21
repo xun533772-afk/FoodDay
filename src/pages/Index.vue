@@ -44,7 +44,7 @@ function to(tab: string) { store.tab = tab }
   </view>
 </template>
 <style>
-:root {
+.app-shell {
   --fd-bg: #f8f5ee;
   --fd-surface: #fffefa;
   --fd-surface-muted: #f1f3ea;
@@ -152,7 +152,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(54, 88, 67, 
 @media (min-width: 1024px) {
   .app-shell { padding-bottom: 28px; }
   .main { padding-left: calc(var(--fd-nav-width) + 38px); }
-  .bottom-nav { top: 104px; bottom: auto; left: max(18px, calc((100vw - var(--fd-content)) / 2)); width: var(--fd-nav-width); min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 12px; border: 1px solid var(--fd-border); border-radius: var(--fd-radius-lg); box-shadow: var(--fd-shadow); }
+  .bottom-nav { top: 104px; right: auto; bottom: auto; left: max(18px, calc((100vw - var(--fd-content)) / 2)); width: var(--fd-nav-width); min-height: 0; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 12px; border: 1px solid var(--fd-border); border-radius: var(--fd-radius-lg); box-shadow: var(--fd-shadow); }
   .bottom-nav button { min-height: 58px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 8px 14px; font-size: 14px; }
   .nav-icon { width: 24px; font-size: 21px; text-align: center; }
   .welcome { margin-top: 30px; }
@@ -160,7 +160,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(54, 88, 67, 
 }
 
 @media (min-width: 1500px) {
-  :root { --fd-content: 1440px; --fd-nav-width: 220px; }
+  .app-shell { --fd-content: 1440px; --fd-nav-width: 220px; }
   .main { padding-top: 76px; }
   .recipe-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
@@ -190,6 +190,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid rgba(54, 88, 67, 
   .bottom-nav { gap: clamp(14px, 7vw, 56px); }
 }
 </style>
+
 
 
 
