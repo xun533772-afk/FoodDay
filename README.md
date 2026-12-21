@@ -91,3 +91,12 @@ $marker
 项目新增本地文件管理规范，详见 `docs/LOCAL_FILE_MANAGEMENT.md`。当前已建立 `本地支持资料` 及其数据库备份、数据库恢复、开发工具、测试报告、产品截图和临时资料目录。旧的 `FoodDay-GitHub-Upload-v0.1.0`、`FoodDay-Recovery` 和 `FoodDay-Tools` 均保留，已复制并校验到新目录，未执行删除。
 
 `tools/backup-supabase.ps1` 和 `tools/check-supabase-connection.ps1` 在未传入路径时使用项目根目录下的本地支持资料路径。`tools/restore-public-backup.ps1` 将恢复目标限制在 `本地支持资料\数据库恢复`。`tools/create-github-upload-snapshot.ps1` 用于生成不覆盖历史版本的安全上传副本。
+
+## V0.1.0 UI/UX 收尾优化
+
+本版本最后一轮优化集中在页面布局和响应式体验。设计规范见 `docs/UI_DESIGN_SYSTEM.md`，测试报告见 `docs/V010_UIUX_RESPONSIVE_REPORT.md`。本轮没有改变账号、数据库、云端同步、Pages 无认证模式或后续版本范围。
+
+- 浏览器模拟视口：360×800、390×844、430×932、768×1024、1280×800、1440×900、1920×1080 均无横向溢出。
+- 真实手机 Android/iPhone：NOT RUN，等待实体设备验收。
+- H5、微信小程序和 Pages 游客构建：PASS。
+- GitHub 未推送，版本仍等待用户最终体验验收。

@@ -1,4 +1,4 @@
-# FoodDay V0.1.0-pending-upload-final 上传文件清单
+# FoodDay V0.1.0 上传文件清单
 
 本目录是从项目根目录生成的独立安全快照。上传时进入本目录并选择其中全部内容上传到 GitHub 仓库根目录。
 

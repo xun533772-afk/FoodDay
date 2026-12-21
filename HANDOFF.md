@@ -111,3 +111,12 @@ $marker
 - `pnpm build:mp-weixin` 通过。
 - `pnpm build:pages` 通过，Pages 私密路径扫描通过。
 - 由于数据库备份和恢复目录使用严格 ACL，普通 Codex 沙箱无权读取其文件，沙箱下直接运行 H5 会出现目录访问错误。使用保留 ACL 的本机提升权限执行后构建通过。数据库文件未授予 `CodexSandboxUsers` 读取权限。
+
+## 本轮 UI/UX 收尾优化
+
+- 仅修改 `src/pages/Index.vue` 的页面视觉和响应式样式。
+- 新增 `docs/UI_DESIGN_SYSTEM.md`，记录颜色、字号、间距、圆角、按钮、导航、空状态和断点规则。
+- 新增 `docs/V010_UIUX_RESPONSIVE_REPORT.md`，记录实际截图和七种模拟视口测试。
+- 真实手机测试状态为 NOT RUN，不能将浏览器模拟测试当作真实设备验收。
+- 本轮未修改 Supabase、Auth、云同步、Pages 游客模式或版本业务范围。
+- 当前仍未提交、合并、打标签或推送 GitHub。

@@ -1,4 +1,4 @@
-# FoodDay V0.1.0-pending-upload-final 版本说明
+# FoodDay V0.1.0 版本说明
 
 - 快照目录：$target
 - 状态：待用户验收和手动上传
