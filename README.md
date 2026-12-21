@@ -1,6 +1,6 @@
 # FoodDay 饭饭日记｜开发交接包
 
-需求基线：V1.0.0；确认日期：2026-12-17；状态：五轮需求已确认；阶段 0 GitHub Pages 安全演示验收报告已准备，等待用户确认；V0.1.0 未开始。微信真机验证延期至 V0.7.0；真实云完整备份恢复为正式上线前门槛。
+需求基线：V1.0.0；确认日期：2026-12-17；状态：五轮需求已确认；阶段 0 GitHub Pages 无认证静态演示已部署并通过线上功能复测；阶段 0已由用户批准；V0.1.0 正在本地开发。微信真机验证延期至 V0.7.0；真实云完整备份恢复为正式上线前门槛。
 
 ## 使用方式
 1. 在 GitHub 创建公开仓库 foodday，或在本地初始化同名项目。将本包中的 AGENTS.md 和 docs/ 放到仓库根目录；本 README 可作为初始说明。
@@ -50,6 +50,20 @@ pnpm preview
 
 本机验证页默认显示「登录」。选择「忘记密码」后填写测试邮箱，点击「发送重置邮件」。在同一浏览器打开最新重置链接，在新页面点击「更新密码」。设置新密码期间请勿刷新。
 
-阶段 0 后续验证与大陆网络矩阵见 [预览指南](docs/PHASE0_PREVIEW_GUIDE.md)。GitHub Pages 仅准备用于无认证安全演示，`pnpm build:pages` 不包含 Supabase 配置及邮件认证页；线上 Pages workflow 尚未运行。本轮生产项目临时探测已通过真实双账号 RLS 与事务回滚，测试行及临时对象已清理，管理端独立确认表和函数不存在、策略为 0。无需重跑；复现前先看[云端验证操作顺序](docs/TECH_VALIDATION.md#云端验证操作顺序)和[只读预检](prototype/cloud-preflight.sql)。双账号页默认关闭，只在初始化成功后启用。
+阶段 0 后续验证与大陆网络矩阵见 [预览指南](docs/PHASE0_PREVIEW_GUIDE.md)。GitHub Pages 仅用于无认证安全演示，`pnpm build:pages` 不包含 Supabase 配置及邮件认证页；线上静态演示已部署。本轮生产项目临时探测已通过真实双账号 RLS 与事务回滚，测试行及临时对象已清理，管理端独立确认表和函数不存在、策略为 0。无需重跑；复现前先看[云端验证操作顺序](docs/TECH_VALIDATION.md#云端验证操作顺序)和[只读预检](prototype/cloud-preflight.sql)。双账号页默认关闭，只在初始化成功后启用。
 
 阶段 0 的 P0-08 已完成 Windows 本地 PostgreSQL 合成数据加密恢复。参见[本地环境、免费安装及分项恢复手册](docs/PHASE0_RECOVERY.md)。未执行云备份，完整 Supabase 云备份恢复延期到正式上线前；Docker/WSL 不作为 V0.1.0 前置。
+
+## V0.1.0 最终产品验收入口
+
+本地 H5 开发版可用以下命令启动。
+
+```powershell
+pnpm dev:h5
+```
+
+浏览器访问 `http://localhost:3000/`。产品体验验收步骤见 [人工验收指南](docs/PRODUCT_ACCEPTANCE_GUIDE.md)，范围和结果见 [V0.1.0 最终验收报告](docs/V010_FINAL_ACCEPTANCE.md)，GitHub 网页上传步骤见 [GitHub 手动交付指南](docs/GITHUB_MANUAL_UPLOAD.md)。
+
+V0.1.0 当前提供游客模式、50 道确认菜名、搜索、随机推荐、临时菜单、邮箱账号入口、首次偏好表单和 user_settings 云端同步。采购和账本保持明确空状态，完整菜谱资料、库存、真实采购计算和账本流水属于后续版本。
+
+当前截图只保存在本机临时目录，不上传公开仓库。GitHub Pages 继续是无认证静态安全演示，不能作为真实账号认证部署方案。

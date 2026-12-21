@@ -43,3 +43,7 @@ supabase/：migrations、functions、seed.sql。data/：recipes、ingredients、
 真实 H5 联调已验证 `uni.request` 读取项目 Auth 设置，未验证登录会话或微信真机。
 
 `tools/mail-probe.mjs` 在回环地址提供 `prototype/mail.html` 和 `prototype/mail.js`。实验页使用浏览器直连 Auth 和 PKCE 回调，不接入正式产品或双端构建。
+
+## V0.1.0 本地迁移边界 · 2026-12-18
+
+`user_settings` 迁移方案见 [V0.1.0 user_settings 迁移方案](V010_USER_SETTINGS_MIGRATION_PLAN.md)。迁移 SQL 已在唯一 Supabase 项目执行，真实用户 RLS 和双账号偏好联调已通过。云端 Auth/Storage 完整备份、隔离恢复和首次并发插入仍按单独门槛保持 NOT RUN/DEFERRED。GitHub Pages 构建使用阶段 0 Preview 入口，避免公开产物包含认证页面。

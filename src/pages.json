@@ -1,4 +1,14 @@
 {
-  "pages": [{ "path": "pages/TechProbe", "style": { "navigationStyle": "custom" } }],
-  "globalStyle": { "backgroundColor": "#F8F5EE" }
+  "pages": [
+    {
+      "path": "pages/Index",
+      "style": {
+        "navigationStyle": "custom"
+      }
+    }
+  ],
+  "globalStyle": {
+    "backgroundColor": "#F8F5EE",
+    "navigationBarTitleText": "饭饭日记"
+  }
 }

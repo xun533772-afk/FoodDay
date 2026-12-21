@@ -77,3 +77,55 @@ P0-08 原生 PostgreSQL 的合成数据验证已通过。各类对象的导出�
 ## 阶段 0 最新备份节点 · 2026-12-18
 
 用户接受既有本地 PostgreSQL 合成数据加密恢复演练；Docker Desktop 与 WSL 2 不再是 V0.1.0 开发前置。真实 Supabase 完整备份及隔离恢复改为正式上线前强制门槛，当前为 DEFERRED/NOT RUN。未来必须分项验证结构/迁移、业务数据及关系、Auth 账号与身份映射、Storage 图片对象、RLS/Storage 策略及必要的 Auth/项目配置。普通 PostgreSQL dump 不涵盖全部受管对象或邮件/登录配置，不能标作完整备份。当前未授权云端导出及数据库修改，禁止执行。
+## V0.1.0 user_settings 迁移方案 · 2026-12-18
+
+迁移、验证、回滚、备份范围和执行前检查见 [V010_USER_SETTINGS_MIGRATION_PLAN.md](V010_USER_SETTINGS_MIGRATION_PLAN.md)。方案已按批准版本执行，迁移后结构、静态权限和双账号真实 authenticated 联调均已通过。首次并发插入仍待单独授权，完整灾备仍为正式上线前门槛。
+
+
+## user_settings 最终审查修正 · 2026-12-18
+
+权限验证必须使用 `has_column_privilege` 或 `has_any_column_privilege`，不能用 `has_table_privilege` 判断字段级 INSERT/UPDATE。`FORCE RLS` 不等于超级用户或 BYPASSRLS 角色不可绕过，前端继续禁止 service role key。`owner_id` 暂不使用 `ON DELETE CASCADE`，因为账号注销的全业务数据删除顺序尚未作为产品决策确认。回滚脚本改为锁表并在发现任何数据时抛错。
+## Windows 客户端与备份执行记录 · 2026-12-18
+
+- 已按用户批准下载 PostgreSQL 官方 EnterpriseDB Windows 二进制包并解压客户端文件到仓库外目录 `C:\Users\EDY\Documents\FoodDay-Tools\pg17-client-flat`。
+- `pg_dump`、`pg_restore`、`psql` 版本均为 17.6，均已通过版本检查。
+- 未安装 PostgreSQL 服务器，未创建 Windows 数据库服务，未安装 Docker Desktop，未启用 WSL 2。
+- 下载归档 SHA-256 需要在本机执行 `Get-FileHash $env:TEMP\postgresql-17.6-1-windows-x64-binaries.zip -Algorithm SHA256` 后自行保存到私密工具记录，不写入仓库。
+- 该条属于客户端准备阶段的历史记录。后续已使用免费 Session pooler 完成真实 `public` schema 备份。完整 Auth、Storage、项目设置和隔离恢复仍未完成。
+- 已新增 `tools/backup-supabase.ps1` 和 `docs/DB_BACKUP_RUNBOOK.md`。脚本只导出 `public` schema 结构与业务数据，密码仅通过隐藏输入临时使用，执行后清除环境变量。
+- 归档可读检查不等于隔离恢复通过。Auth、Storage 对象、项目设置、SMTP、回调、角色凭据和其他受管服务仍需单独处理，完整灾备状态保持 BLOCKED。
+### 真实 public schema 备份节点 · 2026-12-21
+
+已使用免费 Session pooler 完成一次真实 Supabase `public` schema 备份。Direct connection 因本机没有可用全局 IPv6 而不可用，Session pooler TCP 5432 可达。
+
+- 备份目录：`C:\Users\EDY\Documents\FoodDay-Recovery\20261221-104314`
+- 云端版本：PostgreSQL 17.12，aarch64 Linux
+- 客户端版本：PostgreSQL 17.6
+- SSL：`PGSSLMODE=require`
+- 结构和数据 custom archive 均可由 `pg_restore --list` 读取
+- 6 个备份文件的 SHA-256 均已与 manifest 逐项核对，结果 PASS
+- 本次没有执行恢复、迁移、删除或其他云端写操作
+- Auth、Storage 对象、项目设置和隔离恢复没有被普通 public schema dump 覆盖，仍不能标记完整灾备通过
+
+## V0.1.0 user_settings 迁移执行结果
+
+2026-12-21，用户已在 FoodDay 现有 Supabase 项目中执行 `migrations/001_user_settings.sql`。执行结果为成功，未修改其他业务表，未删除已有账号或历史数据。
+
+迁移后只读验证结果：
+
+- `public.user_settings` 存在，包含 11 个字段。
+- `foodday_settings_revision()` 函数存在。
+- RLS 与 FORCE RLS 均启用。
+- `own_settings` 策略数量为 1。
+- `settings_revision` 触发器数量为 1。
+- 匿名角色没有 SELECT、INSERT、UPDATE、DELETE 权限。
+- authenticated 用户没有 DELETE 权限。
+- `owner_id`、`version`、`created_at`、`updated_at` 的 INSERT/UPDATE 列级保护通过。
+- 允许字段的 INSERT/UPDATE 列级权限通过。
+
+迁移后的结构和静态权限检查已通过。真实会话下的账号隔离、普通用户 owner_id 越权拒绝、并发更新冲突、version/updated_at 自动机制已通过。首次并发插入、Auth/Storage 完整备份和隔离恢复仍需单独验证。
+## 2026-12-21 V0.1.0 交付前数据库状态
+
+`user_settings` 云端迁移已经完成，迁移后的 public schema 备份和本机隔离恢复已经通过。当前不重复执行数据库迁移、备份、恢复或 RLS 验收，除非后续代码修改影响数据库访问逻辑。
+
+采购、账本、库存和完整菜谱资料仍未进入当前数据库范围。完整 Supabase 灾备不能由 public schema 备份替代。Auth 账号、Storage 对象、SMTP、回调地址和项目设置仍需要正式上线前单独设计和验证。

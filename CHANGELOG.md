@@ -52,3 +52,72 @@
 - 2026-12-18 修复公开 GitHub 上传包的 CI 依赖不一致：`tests/` 中的阶段 0单元测试引用 `prototype/`，而上传包此前排除了该目录，导致测试阶段会因模块或夹具缺失失败。经敏感信息复核后，将无真实凭证的 `prototype/` 测试源码纳入公开源码包；Pages 构建仍只上传 `dist/build/h5`，不会部署测试页面或邮箱认证页面。
 
 - 2026-12-18 修复 GitHub Pages 空白页：公开仓库实际名为 `FoodDay`，项目 Pages 路径区分大小写；H5 的 Vite base、PWA 缓存路径此前误写为小写 `/foodday/`，线上 JS/CSS/Service Worker 均返回 404。统一改为 `/FoodDay/`，待重新部署并复核线上资源状态。
+
+- 2026-12-18 用户确认 GitHub Pages 部署成功。线上 Chrome 复验首屏、草稿持久化、合成图片读取和离线刷新 PASS；修正 /FoodDay/ 大小写路径。大陆网络及认证回调仍未验证。
+
+
+- 2026-12-18 用户批准阶段 0 验收并进入 V0.1.0。修复 Uni-app 页面入口、恢复 50 道菜名纯函数、修正游客/账号本机数据隔离、偏好版本冲突更新和迁移事务包装；完成 H5、mp-weixin、Pages 构建及本地回归。未执行云端迁移或正式发布。
+
+- 2026-12-18 用户批准编写 V0.1.0 user_settings 云端迁移方案，但未批准执行。新增迁移、验证、回滚、备份恢复、风险及 Supabase 网页操作指南；修复 GitHub Pages 构建入口，公开产物恢复为阶段0无认证演示。
+
+- 2026-12-18 完成 user_settings 迁移最终针对性审查：权限验证改用列级权限函数，外键明确 ON DELETE RESTRICT，补充 FORCE RLS/BYPASSRLS 边界，增加首次插入并发测试，并将回滚改为锁表后发现任何数据即拒绝。Windows 未发现 pg_dump/psql/pg_restore，未安装工具，完整云端备份保持待用户决定。
+### 2026-12-18 PostgreSQL 客户端准备
+
+- 已准备仓库外 PostgreSQL 17.6 Windows 客户端，未安装服务器服务。
+- 新增 `docs/DB_BACKUP_RUNBOOK.md`、`docs/V010_USER_SETTINGS_VERIFY.sql` 和 `tools/backup-supabase.ps1`。
+- 真实 Supabase 备份因缺少数据库连接信息暂为 BLOCKED，完整灾备仍延后至正式上线前。
+- 未执行云端迁移、云端恢复、Auth 配置修改或 GitHub 推送。
+### 2026-12-18 SSL 参数修正
+
+修复 PostgreSQL 客户端脚本将 `--sslmode=require` 当作命令行参数传给 `psql` 和 `pg_dump` 的问题。现改为使用 `PGSSLMODE=require`，并保留 SSL 强制要求和密码清理逻辑。使用 PostgreSQL 17.6 客户端帮助及无效主机参数探针验证，未再出现非法 `sslmode` 参数错误。
+### 2026-12-21 真实 public schema 备份完成
+
+- Session pooler 连接和 PostgreSQL 17.12 版本查询通过。
+- `public` schema 结构与业务数据备份完成。
+- `pg_restore --list` 结构和数据归档检查通过。
+- 6 个备份文件 SHA-256 逐项匹配。
+- 未执行云端迁移、恢复或 GitHub 推送。
+- 完整 Supabase 灾备和隔离恢复继续保留为未完成状态。
+### 2026-12-21 迁移预检 SQL 修正
+
+修复目标表不存在时对 `::regclass` 的强制转换错误。预检改用 `to_regclass('public.user_settings')`，避免在迁移前因对象不存在而报错。未执行迁移，未修改云端。
+
+### 2026-12-21 user_settings 云端迁移执行与验证
+
+- 用户在 FoodDay 现有 Supabase 项目 SQL Editor 中执行已批准的 `migrations/001_user_settings.sql`，结果为 `Success. No rows returned`。
+- 迁移文件 SHA-256 与已审查版本一致：`368926C66510AF5713359FE6028B35F0156F541BA1655613266F71FA0CA02924`。
+- 迁移后验证确认表、11 个字段、函数、RLS、FORCE RLS、策略、触发器及列级权限保护均符合预期。
+- 匿名用户无表级读写权限，authenticated 用户无 DELETE 权限，不能写入或更新系统字段。
+- 真实账号联调、业务数据隔离、并发测试和完整 Supabase 灾备仍未完成，未标记为通过。未推送 GitHub，未进入 V0.2.0。
+### 2026-12-21 V0.1.0 真实账号联调
+
+- 使用两个用户确认的专用测试账号完成真实 Supabase 登录、偏好保存、刷新恢复、账号隔离、匿名 REST 401 和并发旧版本冲突测试。
+- 测试偏好 A 为 4/35，B 为 5/40，账号 A 重新读取后仍保持 A 的数据，未发现跨账号读取。
+- 异常人数 0 被业务校验拒绝。
+- 修复退出登录后旧认证成功提示残留，退出时重置认证模式、恢复状态和密码输入。
+- 伪造 `owner_id` 真实请求及首次并发插入暂未执行，静态 RLS/列权限验证保持 PASS，不将未执行项目标记为通过。
+- 未删除测试账号或测试行，未推送 GitHub，未进入 V0.2.0。- 2026-12-21 真实密码重置复测收到邮件并回到本地 `?code=...`，但因 PKCE verifier 不在当前浏览器上下文中未建立恢复会话，保持 NOT RUN。修复本地诊断提示，等待同一浏览器上下文复测；未修改云端配置。
+- 2026-12-21 修复 PKCE 密码重置回调未显示设置新密码的问题：记录本地恢复意图，在恢复会话建立后显示设置新密码，更新或退出时清理标记。H5、mp-weixin、TypeScript、Lint 和 18 项自动化测试通过。
+- 2026-12-21 用户确认账号 A 真实密码重置通过，新密码可登录，旧密码失效。密码未记录，Auth 配置未修改。
+- 2026-12-21 修正版双账号 authenticated 联调 16/16 PASS：A 无法读取/更新 B，伪造 owner_id 插入和直接修改 owner_id 均被 42501 拒绝；version、updated_at 和冲突保护通过，测试后恢复 A 原偏好值。
+- 2026-12-21 重新完成 V0.1.0 本地回归：typecheck、lint、18 项测试、浏览器测试 2/2、H5 和微信小程序构建均通过。PRD 范围复核完成。独立浏览器复测和首次并发插入保留未完成状态。
+- 2026-12-21 用户确认独立浏览器配置文件偏好读取和首次并发插入通过；完整 Supabase 灾备与隔离恢复继续保留为正式上线前强制门槛。
+
+### 2026-12-21 迁移后备份和 public schema 隔离恢复
+
+- 使用现有 Session pooler 对迁移后的 FoodDay 数据库执行只读备份，备份目录位于仓库外，原迁移前备份保留。
+- 备份时云端 PostgreSQL 17.12，`user_settings` 真实数据 3 行，结构和数据归档、归档清单及 SHA-256 校验通过。
+- 使用已有 PostgreSQL 17.12 便携运行文件，在 `127.0.0.1` 临时数据库中恢复 public schema。
+- 恢复后的结构、RLS、FORCE RLS、列权限、合成用户隔离和双会话 version 冲突测试通过，临时进程已停止。
+- 新增 `tools/restore-public-backup.ps1`，没有连接云端恢复，也没有修改正式项目。
+- Auth、Storage、SMTP、回调地址和项目设置不属于本次恢复范围，完整 Supabase 灾备继续 DEFERRED / NOT PASS。
+
+## 2026-12-21 V0.1.0 最终产品验收准备
+
+- 本地 H5 已启动，地址为 `http://localhost:3000/`。
+- 新增 `docs/V010_FINAL_ACCEPTANCE.md`、`docs/PRODUCT_ACCEPTANCE_GUIDE.md` 和 `docs/GITHUB_MANUAL_UPLOAD.md`。
+- 完成真实页面检查和不含账号信息的移动截图，桌面截图由浏览器测试生成。
+- 清理未引用的 `src/App.vue.bak` 临时副本。
+- 当前仓库没有提交，GitHub 上传和 v0.1.0 标签仍需用户手动操作并单独确认。
+- 完整 Supabase 灾备、微信真机及账号绑定、正式网页认证部署和中国大陆网络矩阵继续 DEFERRED / NOT PASS。
+- 2026-12-21 修复 `tools/build-pages.mjs` 的失败清理逻辑。构建异常时也会恢复 `src/pages.json`，避免本地开发入口残留为 GitHub Pages 技术验证页。已重跑 Pages 构建，源码入口恢复检查通过，产物不包含 Supabase URL 或 key 字面值。

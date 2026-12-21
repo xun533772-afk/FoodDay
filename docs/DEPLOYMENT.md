@@ -2,15 +2,15 @@
 
 ## 5.1 零额外费用与平台边界
 
-仅使用 GitHub（公开 `foodday` 源码仓库）和现有唯一 Supabase Free 项目。不购买域名、不升级、不启用第三方托管。GitHub Pages 公开项目站适用于非认证静态展示；GitHub 明确不允许 Pages 被用来运营 SaaS，也不应承载密码等敏感交易。因此不能把 FoodDay 登录、注册、密码重置或处理认证回调的应用部署到 Pages。Pages 仅可发布不登录、不收集访客数据的技术演示页。
+仅使用 GitHub（公开 `FoodDay` 源码仓库）和现有唯一 Supabase Free 项目。不购买域名、不升级、不启用第三方托管。GitHub Pages 公开项目站适用于非认证静态展示；GitHub 明确不允许 Pages 被用来运营 SaaS，也不应承载密码等敏感交易。因此不能把 FoodDay 登录、注册、密码重置或处理认证回调的应用部署到 Pages。Pages 仅可发布不登录、不收集访客数据的技术演示页。
 
-GitHub Pages 对公开仓库的技术验证可以零托管费用完成，项目 URL 采用 `https://<owner>.github.io/foodday/`，不买域名；Pages 对仓库来源和发布内容有公开可见性及用量限制。Actions 工作流仅构建本地测试/静态演示，不得自动运行唯一 Supabase 云项目的迁移、导出或写入。平台政策见 [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)、[What is GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)。
+GitHub Pages 对公开仓库的技术验证可以零托管费用完成，项目 URL 采用 `https://<owner>.github.io/<仓库名>/`（仓库名大小写须一致），不买域名；Pages 对仓库来源和发布内容有公开可见性及用量限制。Actions 工作流仅构建本地测试/静态演示，不得自动运行唯一 Supabase 云项目的迁移、导出或写入。平台政策见 [GitHub Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)、[What is GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages)。
 
 | 环节 | 零成本策略 / 风险 |
 | --- | --- |
 | Supabase | 仅用既有项目；保留 Auth、DB、Storage、RLS 和同步目标。额度随账户实时核对；不创建第二项目 |
 | SMTP | 继续使用既有 QQ SMTP；核对免费发件限制和送达情况，不为预览创建认证账号 |
-| GitHub | 公开 `foodday` 源码仓；仅 Pages 发布无登录静态演示。仓库或 Pages 公开的内容不放秘密、真实数据、备份、个人图像 |
+| GitHub | 公开 `FoodDay` 源码仓；仅 Pages 发布无登录静态演示。仓库或 Pages 公开的内容不放秘密、真实数据、备份、个人图像 |
 | 正式网页 | Pages 不承载应用认证/SaaS；当前平台约束下本地开发和本机 Supabase/Auth 联调，不把生产网页登录发布至 Pages |
 | 微信 | 完整平台、真机、绑定、主体/类目、备案和域名验证延至 V0.7.0；保留双端构建 |
 | 访问 | 只有安全的静态演示可进行 Pages 公开网络验证；演示站可达不等于 Supabase Auth、DB 或 Storage 在大陆可用 |
@@ -29,9 +29,9 @@ GitHub Pages 对公开仓库的技术验证可以零托管费用完成，项目 
 
 ## 5.3 GitHub Pages 安全演示工作流
 
-1. `pnpm build:pages` 生成仅用于 `foodday` 项目路径的静态构建：设置 `/foodday/` base、PWA scope 和资源缓存路径；强制清空 Supabase URL 与 publishable key，不包含本机邮件回调、账号表单、数据库连接配置或测试数据。
+1. `pnpm build:pages` 生成仅用于 `FoodDay` 项目路径的静态构建：设置与仓库名大小写一致的 `/FoodDay/` base、PWA scope 和资源缓存路径；强制清空 Supabase URL 与 publishable key，不包含本机邮件回调、账号表单、数据库连接配置或测试数据。
 2. `.github/workflows/pages.yml` 只在 `main` 更新或手动触发时运行 lint、TypeScript、自动化测试及静态构建，然后发布 `dist/build/h5`。不运行 Supabase CLI 登录、数据库迁移、备份导出，也不读取 `.env.local`。
-3. `foodday` 仓库须设为 Public 且 Pages 来源设为 GitHub Actions；无须自定义域名。GitHub Pages 可从项目子路径发布，见官方发布说明。任何仓库管理员/所有者设置需由用户完成。
+3. `FoodDay` 仓库须设为 Public 且 Pages 来源设为 GitHub Actions；无须自定义域名。GitHub Pages 可从项目子路径发布，见官方发布说明。任何仓库管理员/所有者设置需由用户完成。
 4. 公开 Pages 禁止承载密码输入/登录/重置、真实业务数据及私有文件；不配置 Supabase redirect allowlist 到 Pages。H5 正式认证链路仅本机继续验证，线上回调地址待未来找到符合政策且零成本的托管方案后另行复核。
 5. GitHub Pages 部署 PASS 只能说明非敏感静态页面构建和服务可用，不能证明 FoodDay 生产网页已部署，也不能替代 Auth、数据库、图片或中国大陆网络联测。
 
@@ -61,8 +61,12 @@ GitHub Pages 对公开仓库的技术验证可以零托管费用完成，项目 
 
 ## 5.7 托管与备份状态 · 2026-12-18
 
-本机仍可用 `pnpm build:h5`、`pnpm preview` 和 `pnpm probe:mail`；邮件测试页只由 localhost 测试服务器提供，禁止把 `prototype/mail.html`、`prototype/mail.js`、本机配置或密码表单加入 Pages 产物。GitHub Pages 安全演示构建命令为 `pnpm build:pages`。本次尚无 Git remote，GitHub CLI 未安装，Pages workflow 尚未在 GitHub 账户运行；因此线上 HTTPS 与大陆网络状态为 NOT RUN/BLOCKED。
+本机仍可用 `pnpm build:h5`、`pnpm preview` 和 `pnpm probe:mail`；邮件测试页只由 localhost 测试服务器提供，禁止把 `prototype/mail.html`、`prototype/mail.js`、本机配置或密码表单加入 Pages 产物。GitHub Pages 安全演示构建命令为 `pnpm build:pages`。用户已完成 GitHub Pages 部署；线上首屏及静态功能经 Chrome 复测 PASS。中国大陆网络仍 NOT RUN。
 
 旧版 `wrangler.jsonc`、Cloudflare/Netlify 托管流程已删除或停用，不再是本项目部署候选。
 
 用户已接受本地 PostgreSQL 合成数据恢复演练。真实 Supabase 完整备份/恢复仍延期到正式上线前；没有云导出授权，不执行导出或云端改动。微信平台完整验证移至 V0.7.0。GitHub Pages 不满足应用认证/SaaS正式发布用途；该限制不阻塞获批后的 V0.1.0 本地功能开发，但正式网页登录部署方案仍需后续解决。
+
+
+### 线上部署复验（2026-12-18）
+用户确认静态演示已部署。HTTPS 首屏、刷新后草稿回读、合成 PNG 选择/读取和 Service Worker 离线刷新均经独立 Chrome 验证通过。发现并修复仓库名 FoodDay 与旧小写资源路径不一致导致的 404。修正后的 /FoodDay/ 已上线；大陆网络和 Supabase Auth 回调仍未验证。

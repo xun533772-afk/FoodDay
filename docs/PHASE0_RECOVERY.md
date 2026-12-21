@@ -71,7 +71,7 @@ $root = Join-Path $env:LOCALAPPDATA 'FoodDay-Recovery'
 
 ## 3. 待批准的只读导出方案
 
-**当前未导出。** 项目所有者可分别批准结构与权限、业务数据、Auth 敏感身份、Storage 文件及配置清单。建议先验证最小结构范围。未获准的类别不得随整库 dump 一并带出。下载也会消耗流量，先核对本账期剩余免费额度、预计数据库及图片体积、重试余量与本机空间，存在收费风险即停止。
+**原始方案记录为未导出。** 2026-12-21 已在用户批准后完成迁移后 public schema 只读备份和本机隔离恢复。Auth 敏感身份、Storage 文件及配置清单仍未导出。建议先验证最小结构范围。未获准的类别不得随整库 dump 一并带出。下载也会消耗流量，先核对本账期剩余免费额度、预计数据库及图片体积、重试余量与本机空间，存在收费风险即停止。
 
 | 类别 | 导出范围与排除项 | 隔离恢复及通过条件 |
 |---|---|---|
@@ -99,3 +99,14 @@ $root = Join-Path $env:LOCALAPPDATA 'FoodDay-Recovery'
 ## 2026-12-18 用户验收调整
 
 用户接受本地 PostgreSQL 合成数据加密备份恢复演练。Docker Desktop 与 WSL 2 暂不安装/启用，也不作为 V0.1.0 前置；仓库外工具和私密 vault 继续按原规则保护。此接受仅覆盖本地演练，不表示真实 Supabase 备份已通过。真实云端完整备份和隔离恢复延期至正式上线前，状态 DEFERRED/NOT RUN；未取得另行明确授权前仍不导出云端数据或修改数据库。
+
+## 2026-12-21 迁移后真实 public schema 隔离恢复结果
+
+用户批准使用迁移后的当前数据库状态补充备份，并批准本机隔离恢复。新增备份位于仓库外的 `C:\Users\EDY\Documents\FoodDay-Recovery\20261221-143416`。原有迁移前备份没有覆盖或删除。
+
+本机使用已有 PostgreSQL 17.12 便携工具，在 `127.0.0.1:55258` 建立一次性临时实例，将 `public_schema.dump` 按 pre-data、data、post-data 顺序恢复到 `foodday_restore`。恢复前检查了归档清单、SHA-256 和目标地址，恢复后停止了临时 PostgreSQL 进程。
+
+本次本机数据库恢复和合成权限验收为 PASS。验证覆盖 `user_settings` 11 个字段、真实备份行数、主外键、索引、函数、触发器、RLS、FORCE RLS、策略、authenticated 列权限、A/B 合成用户隔离、伪造归属插入拒绝和两个独立会话的 version 冲突。
+
+该结果不代表 Auth 账号、Storage 图片对象、SMTP、回调地址、项目级设置或完整 Supabase 托管服务已经恢复。完整 Supabase 灾备继续保持 DEFERRED / NOT PASS，正式上线前仍需按分项清单完成覆盖审计和恢复方案确认。
+

@@ -1,10 +1,10 @@
 # 饭饭日记 FoodDay · 阶段 0 技术验证报告
 
-2026-12-18（上海时间，最新验收口径）｜基线 V1.0.0｜本地 `feature/phase-0`｜P0-01 至 P0-08｜涉及 F01、F11、F12、F13
+2026-12-21（上海时间，最新验收口径）｜基线 V1.0.0｜本地 `feature/phase-0`｜P0-01 至 P0-08｜涉及 F01、F11、F12、F13
 
-**阶段 0 当前报告已更新，等待用户确认；V0.1.0 仍未开始。** GitHub Pages 仅适用于无认证静态演示，不适用于 FoodDay 登录/邮件密码回调或 SaaS 正式服务。Pages 安全构建及 Actions workflow 已通过本地复核，但尚未连接 GitHub 远程仓库或线上部署。认证回调和大陆真实网络未在线验证；该部署限制不阻塞获批后的 V0.1.0 本地开发。真实 Supabase 完整备份延期至正式上线前；微信真机、绑定、资质及合法域名验证延期至 V0.7.0。
+**阶段 0基础验证已完成，V0.1.0 真实账号联调和本机 public schema 隔离恢复已完成。user_settings 云端迁移及结构权限验证已通过，完整 Supabase 灾备仍保留为正式上线前门槛。** GitHub Pages 仅适用于无认证静态演示，不适用于 FoodDay 登录/邮件密码回调或 SaaS 正式服务。Pages 无认证静态演示已由用户部署；HTTPS 首屏、草稿刷新回读、合成图片选择及离线刷新均通过线上复测。中国大陆无代理网络和认证回调未验证；该部署限制不阻塞获批后的 V0.1.0 本地开发。真实 Supabase 完整备份延期至正式上线前；微信真机、绑定、资质及合法域名验证延期至 V0.7.0。
 
-本次新增费用 0 元。仅使用用户指定的一个既有 Supabase 项目。自动化公开接口探测只读；经批准的双账号实测由用户在本机触发，写入仅限本次专用探测表。用户自行保存 QQ SMTP 配置，通过本机验证页创建 Auth 测试账号、收取注册邮件、确认邮箱、登录并重置测试密码。用户此前说明尚无正式业务数据；本轮提供的控制台截图显示 Free 套餐且本账期未超额。未建远程仓、未推送、未向外部托管上传工程、未购买或开通付费服务。未实现业务页面、正式账号系统、正式迁移或菜谱种子。
+本次新增费用 0 元。仅使用用户指定的一个既有 Supabase 项目。自动化公开接口探测只读；经批准的双账号实测由用户在本机触发，写入仅限本次专用探测表。用户自行保存 QQ SMTP 配置，通过本机验证页创建 Auth 测试账号、收取注册邮件、确认邮箱、登录并重置测试密码。用户此前说明尚无正式业务数据；本轮提供的控制台截图显示 Free 套餐且本账期未超额。用户已自行部署 GitHub Pages，未购买或开通付费服务。未实现业务页面、正式账号系统、正式迁移或菜谱种子。
 
 ## 1. 最新验收结果（2026-12-18）
 
@@ -16,24 +16,24 @@
 | 唯一 Supabase 真实 RLS / 隔离 / 事务 | PASS（已清理） | 14 条验证通过；云端临时对象清理及独立只读复核通过；不重跑写测试 |
 | 免费套餐与 SMTP 截图核对 | PASS（截图时点） | 非实时历史值；重新发送、费用及额度须上线前复核 |
 | 本地 PostgreSQL 合成数据加密恢复 | ACCEPTED | 用户明确接受既有独立实例恢复演练结果；Docker/WSL 不作为 V0.1.0 前置 |
-| Supabase 完整备份与隔离恢复 | DEFERRED / NOT RUN | 按用户决策延至正式上线前；不是 PASS，也不执行云端导出 |
+| Supabase 完整灾备 | DEFERRED / NOT PASS | 迁移后 public schema 备份、归档校验和本机隔离恢复已 PASS。Auth、Storage 对象和项目设置仍待正式上线前处理 |
 | 邮件 HTTPS 回调页 | 本机测试可用；公网回调 BLOCKED | 不发布认证/密码处理页到 GitHub Pages。未来须另寻符合平台政策且零额外费用的托管地址；当前不修改 Supabase allowlist |
-| GitHub Pages 安全演示 | 本地构建待复核；线上 NOT RUN | `pnpm build:pages` 和 Actions workflow 已准备；本地无 Git remote、无 GitHub CLI，未发布 |
-| 中国大陆网页访问 | BLOCKED / NOT RUN | 需要预览 URL，并由大陆家庭 Wi-Fi 与手机蜂窝网络实测页面、Auth、邮件、图片及离线 |
+| GitHub Pages 安全演示 | PASS（线上静态演示） | 用户截图确认站点已发布；HTTP 200；独立 Chrome 线上验证首屏、草稿回读、合成图片及离线刷新通过 |
+| 中国大陆网页访问 | BLOCKED / NOT RUN | 静态演示线上验证通过；大陆家庭 Wi-Fi 与蜂窝网络及真实 Auth、邮件、业务图片仍需实测 |
 | 微信登录、绑定、真机、资质及合法域名 | DEFERRED / NOT RUN 至 V0.7.0 | 保留 mp-weixin 架构和编译回归；不得把模拟测试写成真机 PASS |
 | 高危依赖 GHSA-p2ph-7g93-hw3m | 已处理并待本轮回归 | `@intlify/message-resolver` 从 9.1.9 通过窄覆盖升至 9.1.11；当前审计 high=0，critical=0；仍有 12 项 moderate/low 告警 |
-| V0.1.0 准入 | NOT APPROVED | 网页端必要验证完成后提交报告，等待用户明确批准。
+| V0.1.0 准入 | IN PROGRESS | 用户已批准 V0.1.0，user_settings 迁移及结构权限验证通过，真实账号联调待单独确认。
 
 | 任务 | 本次证据 | 完整验收与缺口 |
 | --- | --- | --- |
-| P0-01 双端 | PASS，Uni-app 同一 Vue SFC 和 TS 服务构建 H5、mp-weixin。Chrome、Edge 均能保存、更新缓存、断网刷新并读回草稿 | BLOCKED，缺微信真机请求、文件与显示，缺公网 HTTPS 和手机安装 |
+| P0-01 双端 | PASS，Uni-app 同一 Vue SFC 和 TS 服务构建 H5、mp-weixin。Chrome、Edge 均能保存、更新缓存、断网刷新并读回草稿 | BLOCKED，缺微信真机请求、文件与显示，缺手机安装实测 |
 | P0-02 后端 | PASS，Production 的真实 A/B JWT、双向 RLS、匿名拒绝与事务回滚；管理端复查全表 0 行。另有 PGlite 演练及只读云检查 5/5 | 真实云端 RLS 与临时对象清理 PASS；私有 Storage 权限与跨设备会话未测，完整 P0-02 仍 BLOCKED |
 | P0-03 邮件 | 人工实测 PASS：注册收信、确认前拒绝、确认回调、确认后登录、改密、新旧密码、重复链接失效。测试邮箱已确认非团队邮箱；Free 用量截图已审阅，SMTP 30 封/小时、用户间隔 60 秒 | 预览 HTTPS 回调尚未配置；需精确 URL allowlist 实测 |
 | P0-04 微信与绑定 | PASS，服务端原型在隔离身份夹具下验证签发、轮换、注销、拒绝冒用、绑定冲突及绑定后 RLS 隔离 | BLOCKED，缺真实 code 交换、持久化映射、可信数据库连接及双端同 ID |
 | P0-05 微信平台 | 官方文档确认临时 code 必须回传服务端换取身份；网络要求覆盖 request/upload/download/socket、HTTPS 与备案；构建 `urlCheck=true` | BLOCKED，未提供 AppID、主体/类目/备案状态、三个网络域名或真机条件；workers.dev 不能视为已满足小程序合法域名要求 |
-| P0-06 托管和网络 | GitHub Pages 无认证安全演示方案与本地 `/foodday/` 构建已准备；正式认证网页不部署 Pages | 线上 GitHub remote/Pages workflow 未运行；大陆静态演示 NOT RUN。该限制不阻塞 V0.1.0 本地开发 |
+| P0-06 托管和网络 | GitHub Pages 无认证演示部署并线上复测 PASS；正确项目路径为 `/FoodDay/`；正式认证网页不部署 Pages | 用户已完成 Pages 部署，Chrome 线上首屏及核心技术演示 PASS；大陆静态演示网络 NOT RUN。该限制不阻塞 V0.1.0 本地开发 |
 | P0-07 图片 | PASS，本机文件选择、合成图压缩、图标解码、构建目录计量 | BLOCKED，微信最终包体、真机处理、上传和私有对象授权与限额 NOT RUN |
-| P0-08 迁移恢复 | PASS，PGlite 快照及独立 PostgreSQL 17.12 加密归档恢复、恢复后 RLS 复测；两端 Rollup 未发现目标高危包路径 | BLOCKED，未授权云导出，缺容器及完整本地 Supabase 恢复验证；锁文件高危依赖仍在 |
+| P0-08 迁移恢复 | 迁移后结构与静态权限 PASS；PGlite 快照及独立 PostgreSQL 17.12 加密归档恢复已通过 | DEFERRED，完整 Supabase 灾备与隔离恢复仍待正式上线前验证；锁文件风险按最新审计记录管理 |
 
 ## 2. 环境与复现
 
@@ -351,7 +351,7 @@ Cloudflare Workers Static Assets 官方说明静态资源请求和存储不另�
 | 本地 PGlite 快照恢复 | 磁盘导出/加载后逐用户 RLS 复核通过 | PASS（隔离本地） |
 | 原生 PostgreSQL 加密恢复 | 独立源与目标，合成夹具和恢复断言通过 | PASS |
 | Supabase 备份/完整恢复 | CLI 已准备，缺容器及云导出授权 | BLOCKED |
-| GitHub Pages 安全演示 | Pages workflow 与 `/foodday/` 构建已准备，未连接远程仓库 | NOT RUN（待用户 GitHub 授权）；不承载认证 |
+| GitHub Pages 安全演示 | Pages 已部署；已修复大小写敏感路径并完成线上功能复测 `/FoodDay/` | PASS（无认证） |
 | 中国大陆双网络 | 尚无预览 URL 与大陆设备记录 | NOT RUN |
 | 微信主体/域名/真机 | 未取得 AppID、资质与真机证据 | BLOCKED |
 
@@ -376,16 +376,16 @@ Cloudflare Workers Static Assets 官方说明静态资源请求和存储不另�
 - 高危公告 GHSA-p2ph-7g93-hw3m 指向 `@intlify/message-resolver@9.1.9`（易受原型污染，受影响范围 `>=9.1.0 <9.1.11`）。通过窄 pnpm override 解析至 9.1.11；2026-12-18 公共 npm audit 复查 high=0、critical=0，moderate=7、low=5。使用路径来自 DCloud Uni 依赖树；先前 Rollup 探针只能说明该包未在最终 chunk 模块表中，不足以消除构建工具/依赖供应链风险。需跑完本轮双端构建；每次升级 Uni 版本复查 override 是否仍需要。
 
 
-## 2026-12-18 GitHub Pages 方案调整（本节为当前有效状态）
+## 2026-12-18 GitHub Pages 方案调整（部署结果见文末复验）
 
 | 项目 | 结果 | 状态 |
 | --- | --- | --- |
-| 公开仓库 GitHub Pages Free 资格与项目路径 | 官方文档已核对：Public repo 可用 Pages Free，项目 URL 位于 `<owner>.github.io/foodday` | PASS（政策核对） |
+| 公开仓库 GitHub Pages Free 资格与项目路径 | 官方文档已核对：Public repo 可用 Pages Free，项目 URL 位于 `<owner>.github.io/FoodDay` | PASS（政策核对） |
 | Pages 用于 FoodDay 登录/密码回调/SaaS | 官方明文限制不允许用于 SaaS，也不应处理密码等敏感交易 | FAIL / 禁止采用 |
-| 安全静态演示构建 | 新增 `pnpm build:pages`，构建时设置 `/foodday/` 路径，清空 Supabase URL 和 publishable key，不包含邮件回调页；需本轮完整重测 | NOT RUN（待构建验证） |
-| GitHub Actions Pages 发布 | workflow 已添加；本地没有 git remote、GitHub CLI 未安装，无法绑定 `owner/foodday` 或确认仓库 Pages 设置 | BLOCKED / NOT RUN |
+| 安全静态演示构建 | `pnpm build:pages` 已设置 `/FoodDay/`，清空 Supabase URL 和 publishable key；线上部署后静态首屏、合成图片、草稿持久化及离线刷新通过 | PASS（静态构建） |
+| GitHub Actions Pages 发布 | 用户完成部署，线上静态演示复验通过 | PASS |
 | Pages HTTPS/Auth 邮件回调 | 不将邮箱确认/重置密码页面放在 Pages；Supabase allowlist 保持未改 | NOT RUN（按安全边界禁用） |
-| 中国大陆静态站实测 | 需要真实 Pages URL 与大陆 Wi-Fi/蜂窝设备 | NOT RUN |
+| 中国大陆静态站实测 | 待大陆 Wi-Fi 与蜂窝网络分别冷启动实测 | NOT RUN |
 
 已按用户要求删除 Cloudflare Workers 配置和公开 H5 邮件页打包脚本，去除 Cloudflare、Netlify 托管依赖。通用 `build:h5`、本地 `preview` 与本机 `probe:mail` 保留。H5 正式认证目标仍为 Supabase Auth、DB、Storage、RLS 和同步，但这些业务能力尚未开发；GitHub Pages 不部署认证应用。
 
@@ -408,3 +408,242 @@ GitHub 官方页面指出 Pages 适用于公开仓库，项目站默认路径包
 ### GitHub Pages 空白页修复记录（2026-12-18）
 
 用户确认 Pages 已部署成功，但访问 `https://xun533772-afk.github.io/FoodDay/` 显示空白。使用只读 HTTP 检查和本机 Chrome 自动化复现：HTML 返回 200；页面请求 `/foodday/assets/...` 与 `/foodday/sw.js` 均返回 404，DOM 仍为空。原因是 GitHub 仓库及 Pages 项目路径为大小写敏感的 `/FoodDay/`，而 Vite `base`、PWA manifest/start/cache 路径误设成小写 `/foodday/`。已将 `vite.config.ts`、`tools/pwa.mjs` 与构建成功提示统一改为 `/FoodDay/`。修复后本地构建与 Pages 资源地址需再次验证；变更尚未推送，线上页面需用户同步上传后重新部署。截图中的 Node.js 20 deprecation 为 warning，不是空白页原因。
+
+## 2026-12-18 用户部署后的复验（当前线上状态）
+
+用户截图确认 `https://xun533772-afk.github.io/FoodDay/` 已部署并可显示阶段 0页面。独立 Chrome 复测结果：HTTPS 首屏 PASS；草稿保存并刷新回读 PASS；使用随构建生成的合成 PNG 选择并读取 PASS；受控离线后通过 Service Worker 刷新 PASS。先前白屏由 `/foodday/` 与真实仓库路径 `/FoodDay/` 大小写不符导致 JS/CSS/Service Worker 404；已在本地项目和上传包修正 Vite base、PWA manifest/cache 路径为 `/FoodDay/`。用户当前截图中的图片提示表示其当次图片操作被取消或读取失败；自动化合成图复测通过。大陆无代理 Wi-Fi/蜂窝网络仍 NOT RUN；真实邮箱认证回调仍 BLOCKED；正式网页认证不得部署在 Pages。该段为迁移前历史记录，当前状态以文末 2026-12-21 的迁移执行与验证记录为准。
+### P0-08 Windows PostgreSQL 客户端准备与备份状态 · 2026-12-18
+
+| 项目 | 状态 | 证据 |
+|---|---|---|
+| Windows 原生 `pg_dump` | PASS | PostgreSQL 17.6，仓库外客户端目录 |
+| Windows 原生 `pg_restore` | PASS | PostgreSQL 17.6，`--version` 通过 |
+| Windows 原生 `psql` | PASS | PostgreSQL 17.6，`--version` 通过 |
+| Docker Desktop / WSL 2 | NOT USED | 按用户要求未安装、未启用 |
+| 本地 PostgreSQL 服务 | NOT USED | 未安装 `postgres.exe`，未创建服务 |
+| PostgreSQL 客户端与 Supabase 版本核对 | BLOCKED | 尚未取得数据库连接并查询云端版本。17.6 客户端已准备，正式导出前必须核对 Dashboard/连接版本 |
+| 真实 Supabase 只读连接 | BLOCKED | 当前没有数据库 host、用户名和数据库密码。publishable key 不能用于 `pg_dump` |
+| 真实 Supabase public schema 备份 | PASS | Session pooler 备份完成，归档可读，6 个文件 SHA-256 复核通过 |
+| 备份文件 SHA-256 | PASS（工具归档） | 下载包 SHA-256：`D378882ABD001A186735ACD6F6BA716BCA6CCD192E800412D4FD15ED25376B3E` |
+| 业务备份归档 SHA-256 | NOT RUN | 真实云端备份尚未获连接信息 |
+| `pg_restore --list` | NOT RUN | 没有真实云端归档可检查 |
+| 隔离恢复 | DEFERRED / NOT RUN | 当前没有本地 PostgreSQL 服务器，真实 Supabase 完整恢复仍为正式上线前门槛 |
+| Auth、Storage、项目设置和完整灾备 | DEFERRED / BLOCKED | 普通 public schema dump 不覆盖这些托管对象 |
+
+工具安装没有改变云端迁移授权。该历史记录随后已由用户正式授权并执行 `user_settings` 迁移，迁移后结构和静态权限验证通过。备份手册为 `docs/DB_BACKUP_RUNBOOK.md`，执行脚本为 `tools/backup-supabase.ps1`。
+
+本轮真实云端只读预检仍沿用此前已确认的结果：`public.user_settings`、版本函数、相关策略和触发器不存在。再次通过 SQL Editor 复跑需要用户在 Dashboard 中操作，当前没有使用前端 publishable key 冒充数据库管理连接。
+### 2026-12-18 公开接口辅助预检
+
+在不使用数据库密码、不发送写请求的前提下，使用现有 publishable key 对当前项目公开接口执行了三项 GET：
+
+- `public.user_settings` REST 空投影：HTTP 404，错误码 `PGRST205`，表示 API schema cache 中不存在该表。
+- Auth settings：HTTP 200。
+- Storage bucket 列表接口：HTTP 200，返回数组。
+
+这组结果支持“正式迁移尚未让 `user_settings` 出现在公开 API 中”的判断。它不能替代 SQL Editor 管理角色的完整对象、权限、RLS、函数和触发器预检，也不能验证数据库版本或备份连接。管理级预检与真实 public schema 导出仍保持 BLOCKED，原因是没有使用数据库 host、用户名和密码。
+### Direct connection 网络检查 · 2026-12-18
+
+用户选择 Direct connection 后，本机只发现 IPv6 回环地址 `::1`，没有可用的非回环 IPv6。当前项目 Direct 主机解析到 AAAA 地址，但 TCP 5432 测试失败。已判定 Direct connection 在当前网络不可用，改用 Supabase Dashboard 提供的免费 Session pooler 参数进行下一步连接测试。未购买 IPv4、未创建新项目、未修改云端。
+### 真实 Supabase public schema 备份结果 · 2026-12-21
+
+备份目录：`C:\Users\EDY\Documents\FoodDay-Recovery\20261221-104314`
+
+| 项目 | 结果 |
+|---|---|
+| 连接方式 | Session pooler |
+| 数据库版本 | PostgreSQL 17.12 on aarch64-unknown-linux-gnu |
+| 本机客户端 | PostgreSQL 17.6 |
+| SSL | `require` |
+| `public` schema 结构导出 | PASS |
+| `public` schema 数据导出 | PASS |
+| `pg_restore --list` 结构归档 | PASS，TOC Entries 16 |
+| `pg_restore --list` 数据归档 | PASS，TOC Entries 5 |
+| 备份文件 SHA-256 | PASS，6 个文件逐项匹配 |
+| 隔离恢复 | NOT RUN |
+| Auth、Storage 图片对象、项目配置 | 未覆盖，保持 BLOCKED/DEFERRED |
+| 正式云端迁移 | 已执行，迁移后结构与静态权限验证 PASS |
+
+校验文件包含以下归档：`public_schema.dump`、`public_data.dump`、`public_schema.list.txt`、`public_data.list.txt`、`connectivity.txt` 和 `backup-metadata.txt`。本次归档是 public schema 数据库备份，不是完整 Supabase 灾备证明。
+
+## 2026-12-21 user_settings 云端迁移执行与验证
+
+用户在现有 FoodDay Supabase 项目的 SQL Editor 中执行了已批准的 `migrations/001_user_settings.sql`，界面返回 `Success. No rows returned`。本地核对的迁移文件 SHA-256 为 `368926C66510AF5713359FE6028B35F0156F541BA1655613266F71FA0CA02924`，与此前审查版本一致。
+
+迁移后验证脚本 `docs/V010_USER_SETTINGS_VERIFY.sql` 的截图结果如下：
+
+| 检查项 | 结果 |
+| --- | --- |
+| `user_settings` 表存在 | PASS |
+| `foodday_settings_revision()` 函数存在 | PASS |
+| RLS 已启用 | PASS |
+| FORCE RLS 已启用 | PASS |
+| 策略数量为 1 | PASS |
+| 触发器数量为 1 | PASS |
+| 字段数量为 11 | PASS |
+| 匿名角色 SELECT/INSERT/UPDATE/DELETE | 全部为 `false`，PASS |
+| authenticated DELETE | `false`，PASS |
+| authenticated 对 `owner_id`、`version`、`created_at`、`updated_at` 的 INSERT/UPDATE 保护 | 全部为 `false`，PASS |
+| authenticated 对允许字段的 INSERT/UPDATE | 通过列级权限检查，PASS |
+
+本结果证明迁移对象、RLS 配置、策略、触发器和列级权限检查符合已审查设计。它不等同于完整 Supabase 灾备，也不替代真实会话下的跨账号行隔离、游客与账号隔离、并发写入和恢复验证。超级用户及 `BYPASSRLS` 角色仍可能绕过 RLS，前端继续禁止使用 Service Role Key。
+
+当前后续状态：
+
+- 真实邮箱账号创建、真实邮件发送、偏好写入和读取：待用户单独确认后执行。
+- 跨账号隔离、游客与真实账号隔离、两个浏览器并发更新和首次并发插入：待联调。
+- Auth、Storage 图片对象、项目设置和隔离恢复：仍为正式上线前强制门槛，不能标记为 PASS。
+- GitHub 不自动提交或推送，V0.2.0 不启动。
+## V0.1.0 真实账号联调记录 · 2026-12-21
+
+测试账号使用用户确认的两个专用邮箱，文档不记录邮箱地址、密码、Token 或用户 ID。
+
+| 场景 | 状态 | 证据与边界 |
+| --- | --- | --- |
+| 账号 A 登录 | PASS | 本地 H5 真实 Supabase 会话登录成功 |
+| 账号 A 首次偏好保存 | PASS | 写入默认用餐人数 4、人均外卖参考价 35 元 |
+| 账号 A 刷新恢复 | PASS | 刷新后从云端读取 4 和 35.00 |
+| 账号 A 第二会话读取 | PASS（同一浏览器配置文件） | 第二个本地标签页读取同一账号偏好，独立浏览器配置文件仍待补测 |
+| 账号 A 退出登录 | PASS | 退出后回到登录界面，修复了旧登录成功提示残留 |
+| 账号 B 登录 | PASS | 本地 H5 真实 Supabase 会话登录成功 |
+| 账号 B 初始读取 | PASS | 初次登录显示没有云端偏好记录 |
+| 账号 B 偏好保存与刷新恢复 | PASS | 写入 5 和 40 元，刷新后读取 5 和 40.00 |
+| 账号 A/B 数据隔离 | PASS（真实会话） | A 读取 4/35，B 初始无记录并独立写入 5/40，A 重新读取仍为 4/35 |
+| 匿名 REST 读取 | PASS | `user_settings` 公开 REST 请求返回 HTTP 401 |
+| 两会话并发更新冲突 | PASS | 一个会话先提交后，另一个携带旧 `version` 保存被拒绝并提示重新读取 |
+| 异常输入约束 | PASS | 用餐人数填 0 后未发起有效保存，显示 `用餐人数须为 1–99` |
+| version 自动递增和 updated_at 更新 | PASS | 双账号普通 authenticated 实测 version 从 3 递增到 4，updated_at 成功变化，冲突后两者保持不变。 |
+| 伪造其他 owner_id 的真实请求 | PASS | 双账号普通 authenticated 会话验证 A 读取/插入/更新 B 均被拒绝，插入和直接修改 owner_id 返回 42501，未使用 Service Role Key。 |
+| 两设备首次并发插入 | NOT RUN | 两个获准测试账号均已有记录，删除记录以重置场景未获授权，保持数据安全 |
+| 注册、邮箱验证、密码重置 | PASS | 2026-12-21 用户确认账号 A 已完成真实密码重置，旧密码失效，新密码可正常登录。该旧表格行已由文末最终联调记录更新。 |
+
+本轮没有修改其他真实用户数据，没有删除测试账号，没有执行数据库迁移、备份或恢复。账号 A 的测试偏好在脚本结束时恢复原值，账号 B 的偏好未被修改。
+
+本轮发现并修复 `signOut()` 后旧认证提示残留问题。退出时现在会清除恢复状态、密码输入并重置认证模式和提示文本。
+## 2026-12-21 密码重置回调复测
+
+用户确认收到账号 A 的 Supabase 重置邮件并点击链接。链接回到 `http://localhost:3000/?code=...`，页面显示游客首页，未进入“设置新密码”。
+
+判断：本项目启用了 Supabase PKCE。重置请求产生的 code verifier 保存在发起请求的浏览器存储中。当前回调页面没有在同一浏览器上下文中找到 verifier，因此 Supabase 不会交换授权码，页面只能按普通首页加载。该结果不表示邮件发送失败，也不表示云端密码已修改。
+
+本地修复：`src/stores.ts` 现在会在存在认证回调授权码但没有建立会话时显示明确提示，指导用户在发起重置请求的同一浏览器中打开链接。未修改 Supabase 配置、数据库或测试账号。
+
+| 项目 | 状态 | 说明 |
+| --- | --- | --- |
+| 重置邮件送达 | PASS | 用户确认收到邮件 |
+| 点击链接返回 localhost | PASS | URL 含 `code` 参数 |
+| PKCE 回调建立恢复会话 | NOT RUN | 当前浏览器上下文未建立会话 |
+| 设置新密码并重新登录 | NOT RUN | 未执行密码输入和提交 |
+
+## 2026-12-21 密码重置页面修复
+
+进一步确认：截图中的账号 A“已登录”状态只能证明现有会话存在，不能证明已进入密码恢复流程。现有代码依赖 `PASSWORD_RECOVERY` 事件显示新密码页面，但 Supabase PKCE 回调在当前客户端版本中可能只留下普通登录会话，导致恢复事件未被页面监听到。
+
+已修复 `src/stores.ts`。发送忘记密码请求成功后记录本地恢复意图，回调建立会话后显示“设置新密码”，密码更新或退出登录时清理恢复意图。该修复只改变本地界面状态，不修改云端配置、数据库或用户数据。
+
+修复后验证：TypeScript PASS，Lint PASS（保留既有提示），自动化测试 18/18 PASS，H5 构建 PASS，微信小程序构建 PASS。
+
+该段为修复前状态记录，已由文末“密码重置真实联调最终结果”更新为 PASS。
+
+## 2026-12-21 密码重置真实联调最终结果
+
+用户确认账号 A 已完成真实密码重置测试。新密码由用户本人输入，未记录在仓库、日志或聊天中。
+
+| 场景 | 状态 | 证据与边界 |
+| --- | --- | --- |
+| 重置邮件送达 | PASS | 用户确认收到 Supabase 重置邮件 |
+| 重置链接回调 | PASS | 用户确认链接返回 FoodDay 并进入密码重置流程 |
+| 新密码保存 | PASS | 用户确认可以重新设置密码 |
+| 旧密码失效 | PASS | 用户确认旧密码无法继续使用 |
+| 新密码登录 | PASS | 用户确认新密码可以正常登录 |
+
+本次测试没有修改 Supabase Auth 配置，没有删除账号，没有删除测试数据，也没有记录密码或 Token。
+
+## 2026-12-21 双账号 authenticated 越权与并发控制联调
+
+使用用户确认的账号 A、账号 B，通过本机 Supabase publishable key 分别建立普通 authenticated 会话。密码只在本地终端隐藏输入，未写入仓库、日志或文档。测试脚本为 `tools/v010-authenticated-tests.mjs`，测试结束恢复账号 A 的测试前偏好值，未删除账号或测试行。
+
+| 场景 | 状态 | 证据与边界 |
+| --- | --- | --- |
+| 账号 A 普通 authenticated 登录 | PASS | 真实 Supabase 会话 |
+| 账号 B 普通 authenticated 登录 | PASS | 真实 Supabase 会话 |
+| 账号 A 读取账号 B 的 user_settings | PASS | 返回空结果，未暴露 B 的记录 |
+| 账号 A 使用伪造 owner_id 插入 | PASS | 使用合法字段值，返回 PostgreSQL 权限错误 `42501` |
+| 账号 A 更新账号 B 的偏好 | PASS | 返回空结果，账号 B 的 `default_people` 保持不变 |
+| 普通用户直接修改 owner_id | PASS | 返回列权限错误 `42501` |
+| 成功更新 version 自动递增 | PASS | `before=3`，`after=4` |
+| 成功更新 updated_at 自动变化 | PASS | 成功更新后的时间晚于更新前 |
+| 使用旧 version 更新 | PASS | 返回空结果，未覆盖成功更新 |
+| 冲突后 version 不变 | PASS | 保持 `current=4` |
+| 冲突后 updated_at 不变 | PASS | 时间戳保持不变 |
+| 冲突后偏好值不变 | PASS | 用餐人数保持成功更新值 |
+| 恢复账号 A 测试前偏好 | PASS | 测试结束恢复原值 |
+
+终端汇总为 `16/16 PASS`。该结果覆盖普通用户越权和乐观并发更新验证。它不替代两个独立会话同时首次插入空表记录的测试，该测试仍需新增专用账号或经过确认的测试数据清理方案。
+
+## 2026-12-21 V0.1.0 本地回归与验收准备复核
+
+本轮在双账号真实联调后复跑本地质量检查：
+
+| 检查 | 结果 |
+| --- | --- |
+| `pnpm typecheck` | PASS |
+| `pnpm lint` | PASS，保留既有 Index/Preview 单词组件名提示和 Index 全局样式提示 |
+| `pnpm test` | PASS，18/18 |
+| `pnpm test:browser` | PASS，2/2，覆盖 320/390/430/1280 宽度、Manifest、刷新、离线刷新和图片压缩夹具 |
+| `pnpm build:h5` | PASS，已在本轮认证恢复修复后通过 |
+| `pnpm build:mp-weixin` | PASS，已在本轮认证恢复修复后通过 |
+
+PRD 对 V0.1.0 范围的检查结论：游客本机菜单/偏好、邮箱注册/验证/登录/密码重置、user_settings 个人偏好云同步、RLS 隔离、版本冲突、H5/小程序构建已具备验收证据。V1.0 的 50 道完整菜谱字段、库存、采购扣减、账本、历史、私有图片、微信真机登录和账号绑定不属于 V0.1.0，按路线保留到后续版本，不作为本版已完成项。
+
+仍未完成的 V0.1.0 联调项：
+
+- 独立浏览器配置文件登录后从云端读取：等待用户在独立配置文件中手动登录复测。
+- 两个独立会话同时首次插入空 `user_settings`：因账号 A/B 均已有记录，清理记录或新增测试账号需要用户单独确认。
+- 完整 Supabase 灾备和隔离恢复：正式上线前强制门槛，仍 DEFERRED。
+
+
+## 2026-12-21 用户确认的剩余联调结果
+
+用户确认独立浏览器配置文件复测 PASS，确认账号偏好可从云端读取。用户同时确认两个独立会话首次插入 PASS。该两项按用户提供的实际联调结果记录，未记录账号密码、Token 或用户 ID。
+
+完整 Supabase 灾备与隔离恢复仍未标记 PASS。当前只有 `public` schema 逻辑备份、归档可读性和 SHA-256 校验结果。它们不覆盖 Storage 实际图片对象、Auth/项目设置、SMTP/Redirect 配置的完整恢复，也没有完成隔离环境恢复。
+
+## 2026-12-21 迁移后备份与本机隔离恢复最新结果
+
+用户批准补充迁移后的当前数据库备份和本机 `public` schema 隔离恢复。当前状态以本节为准。
+
+| 项目 | 状态 | 证据 |
+| --- | --- | --- |
+| 迁移后 public schema 结构备份 | PASS | `C:\Users\EDY\Documents\FoodDay-Recovery\20261221-143416\public_schema.dump` |
+| 迁移后 public schema 数据备份 | PASS | `public_data.dump`，备份时 `user_settings` 为 3 行 |
+| 归档清单和 SHA-256 | PASS | `pg_restore --list` 和 6 个文件 SHA-256 均通过 |
+| user_settings 及相关函数、触发器、RLS 归档覆盖 | PASS | 结构清单包含表、11 字段、函数、触发器、外键、策略和 ROW SECURITY |
+| 本机 public schema 隔离恢复 | PASS | `C:\Users\EDY\Documents\FoodDay-Recovery\restore-20261221-145413` |
+| 本机结构、约束、函数和触发器 | PASS | 恢复后摘要通过 |
+| 本机 RLS、FORCE RLS 和列权限 | PASS | 合成身份 A/B 测试通过 |
+| 本机双会话乐观并发 | PASS | 第一个旧版本更新成功，第二个旧版本请求返回 0 行 |
+| Auth 账号恢复 | DEFERRED / NOT RUN | 合成 `auth.users` 仅为外键兼容 |
+| Storage 图片对象恢复 | DEFERRED / NOT RUN | public schema 归档不包含对象文件 |
+| 完整 Supabase 灾备 | DEFERRED / NOT PASS | 仍是正式上线前必要条件 |
+
+本次备份及恢复没有修改正式数据库、Auth、Storage 或项目配置，没有上传 GitHub，也没有增加费用。
+
+
+## 2026-12-21 最终产品体验验收准备
+
+技术验证阶段的关键结果已经由用户确认，当前转入 V0.1.0 产品体验验收准备。
+
+| 项目 | 状态 | 说明 |
+| --- | --- | --- |
+| 本地 H5 开发版 | PASS | `http://localhost:3000/` 已启动并完成实际页面检查 |
+| H5 响应式布局 | PASS | 自动化覆盖 320、390、430 和 1280 宽度，真实手机视口截图已保存到仓库外 |
+| 微信小程序构建 | PASS | 仅编译验证，真机登录和发布条件继续延期 |
+| 真实邮箱认证和偏好联调 | PASS | 使用专用测试账号，历史证据已确认 |
+| GitHub Pages 无认证静态演示 | PASS | 工作流不注入 Supabase 配置，继续不提供认证 |
+| 完整 Supabase 灾备 | DEFERRED / NOT PASS | Auth、Storage、SMTP、回调和项目设置未完成完整恢复验证 |
+| 微信真机和账号绑定 | DEFERRED / NOT RUN | 延期至 V0.7.0 |
+| 中国大陆真实网络矩阵 | DEFERRED / NOT RUN | 保留正式部署前验证 |
+| 正式网页认证部署 | DEFERRED / NOT PASS | GitHub Pages 仅用于安全静态演示 |
+
+GitHub 公开仓库只上传源码、文档、合法测试夹具和构建配置。备份、恢复目录、真实数据、密钥、Token、日志和截图不上传。

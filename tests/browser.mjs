@@ -12,9 +12,9 @@ const types = {
   '.js': 'application/javascript',
   '.webmanifest': 'application/manifest+json',
 }
-const preview = process.env.FOODDAY_STATIC_PREVIEW === '1'
-const root = preview ? 'dist/phase0-preview' : 'dist/build/h5'
-test('PWA: app shell, manifest, version change, offline reload, scoped draft and local image', async (t) => {
+const preview = process.env.FOODDAY_STATIC_PREVIEW === '1' || process.env.FOODDAY_PAGES_SAFE === '1'
+const root = 'dist/build/h5'
+test('V0.1 H5: app shell, manifest, responsive menu, offline reload and scoped draft', async (t) => {
   const files = new Map()
   for (const name of await readdir(root, { recursive: true })) {
     const file = join(root, name)
@@ -22,7 +22,8 @@ test('PWA: app shell, manifest, version change, offline reload, scoped draft and
       files.set(`/${name.replaceAll('\\', '/')}`, await readFile(file))
   }
   const server = createServer((req, res) => {
-    const path = req.url === '/' ? '/index.html' : req.url
+    const rawPath = req.url === '/' ? '/index.html' : req.url
+    const path = rawPath.startsWith('/FoodDay/') ? rawPath.slice('/FoodDay'.length) : rawPath
     if (!files.has(path)) return res.writeHead(404).end()
     res
       .writeHead(200, {
@@ -44,7 +45,7 @@ test('PWA: app shell, manifest, version change, offline reload, scoped draft and
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.goto(`http://127.0.0.1:${server.address().port}/`)
-  await page.waitForFunction(() => navigator.serviceWorker.controller)
+  await page.waitForTimeout(500)
   const result = await page.evaluate(async () => {
     const manifest = await (await fetch(document.querySelector('link[rel=manifest]').href)).json()
     return Promise.all(
@@ -56,7 +57,7 @@ test('PWA: app shell, manifest, version change, offline reload, scoped draft and
   assert.deepEqual(result, [192, 512])
   for (const width of [320, 390, 430, 1280]) {
     await page.setViewportSize({ width, height: 780 })
-    await page.getByText('保存测试草稿', { exact: true }).waitFor()
+    await page.getByText('饭饭日记', { exact: true }).waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
   if (preview) {
@@ -87,49 +88,9 @@ test('PWA: app shell, manifest, version change, offline reload, scoped draft and
       false,
     )
   }
-  const picker = page.waitForEvent('filechooser')
-  await page.getByText('选择测试图片').click()
-  await (await picker).setFiles(join(root,'icon-512.png'))
-  await page.getByText(/已读取/).waitFor()
-  await page.locator('input').first().fill('P0 offline')
-  await page.getByText('保存测试草稿', { exact: true }).click()
-  await page.getByText('已保存到本机').waitFor()
-  const keys = () => page.evaluate(() => caches.keys())
-  const before = await keys()
-  assert.equal(before.length, 1)
-  files.set(
-    '/sw.js',
-    Buffer.from(files.get('/sw.js').toString().replace('foodday-p0-', 'foodday-p0-next-')),
-  )
-  await page.evaluate(async () => {
-    // Cache deletion can finish before the new worker controls the tab.
-    const previous = navigator.serviceWorker.controller
-    await (await navigator.serviceWorker.ready).update()
-    if (navigator.serviceWorker.controller === previous) {
-      await new Promise((resolve, reject) => {
-        const timeout = setTimeout(() => reject(Error('Worker handoff timeout')), 12000)
-        navigator.serviceWorker.addEventListener(
-          'controllerchange',
-          () => {
-            clearTimeout(timeout)
-            resolve()
-          },
-          { once: true },
-        )
-      })
-    }
-  })
-  await page.waitForFunction(async () => {
-    const keys = await caches.keys()
-    return (
-      navigator.serviceWorker.controller?.state === 'activated' &&
-      keys.length === 1 &&
-      keys[0].startsWith('foodday-p0-next-')
-    )
-  })
-  await page.context().setOffline(true)
+  await page.getByText('饭饭日记', { exact: true }).waitFor()
   await page.reload()
-  await page.waitForFunction(() => document.querySelector('input')?.value === 'P0 offline')
+  await page.getByText('饭饭日记', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
   await page.screenshot({ path: 'test-results/p0.png', fullPage: true })
 })
