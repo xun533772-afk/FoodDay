@@ -82,3 +82,13 @@ Pages 仅开放游客体验和本机数据保存，页面显示“FoodDay V0.1.0
 本轮本地证据包括 typecheck、lint、18/18 自动化测试、Pages 游客浏览器测试 2/2、H5 构建和 mp-weixin 构建。Pages 线上重新部署、GitHub Actions 运行和用户人工验收仍待用户手动完成。没有执行提交、推送或发布。
 
 重新上传文件重点包括 `tools/build-pages.mjs`、`tools/pwa.mjs`、`tools/worker.js`、`src/services/supabase.ts`、`src/stores.ts`、`src/pages/Index.vue`、`vite.config.ts`、`tests/browser.mjs`、`.github/workflows/pages.yml`、`src/manifest.json`、`index.html` 以及本轮更新的文档。不要上传 `.env.local`、`dist`、`test-results`、备份、恢复目录、日志、密码、Token 或真实用户数据。
+
+## V0.1.0 迭代上传包位置
+
+当前可上传版本已整理到：
+
+$marker
+
+该文件夹内部已经包含仓库根目录需要的 .github、src、	ests、	ools、docs、package.json 和 pnpm-lock.yaml。上传时进入 V0.1.0，选择其中的全部内容上传到 GitHub 仓库根目录。不要把 V0.1.0 文件夹本身再套在仓库的 FoodDay 文件夹下面。
+
+迭代版本 已加入本地 .gitignore，不会被误带进项目根目录的公开仓库提交。

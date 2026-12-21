@@ -647,3 +647,17 @@ PRD 对 V0.1.0 范围的检查结论：游客本机菜单/偏好、邮箱注册/
 | 正式网页认证部署 | DEFERRED / NOT PASS | GitHub Pages 仅用于安全静态演示 |
 
 GitHub 公开仓库只上传源码、文档、合法测试夹具和构建配置。备份、恢复目录、真实数据、密钥、Token、日志和截图不上传。
+
+## 2026-12-21 GitHub Pages V0.1.0 游客体验版复核
+
+用户已批准将 Pages 默认首页调整为 V0.1.0 正式产品界面。当前本地验证结果如下。
+
+| 项目 | 结果 | 证据 |
+| --- | --- | --- |
+| 正式页面入口 | PASS | `pnpm build:pages` 直接构建 `src/pages/Index.vue` |
+| 阶段 0 页面保留 | PASS | `src/pages/Preview.vue` 保留且未进入 Pages 产物 |
+| Pages 游客模式 | PASS | 首页、五大导航、50 道菜名、搜索、临时菜单、游客偏好均通过浏览器测试 |
+| Pages Supabase 隔离 | PASS | 构建产物无真实 URL、key 或 `VITE_SUPABASE` 字面值，浏览器未发起 `*.supabase.co` 请求 |
+| 本地正式 H5 | PASS | H5 构建通过，认证代码和公开配置路径未被 Pages 开关改写 |
+| 线上重新部署 | NOT RUN | 需要用户手动上传更新文件并等待 GitHub Actions |
+| 中国大陆网络矩阵 | NOT RUN | 保留原阶段 0 延期状态 |

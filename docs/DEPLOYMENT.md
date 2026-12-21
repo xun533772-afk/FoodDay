@@ -70,3 +70,15 @@ GitHub Pages 对公开仓库的技术验证可以零托管费用完成，项目 
 
 ### 线上部署复验（2026-12-18）
 用户确认静态演示已部署。HTTPS 首屏、刷新后草稿回读、合成 PNG 选择/读取和 Service Worker 离线刷新均经独立 Chrome 验证通过。发现并修复仓库名 FoodDay 与旧小写资源路径不一致导致的 404。修正后的 /FoodDay/ 已上线；大陆网络和 Supabase Auth 回调仍未验证。
+
+## 5.8 当前生效的 V0.1.0 GitHub Pages 方案 · 2026-12-21
+
+本节是当前部署决策，覆盖早期“仅阶段 0 技术验证页”的历史描述。GitHub Pages 默认展示 V0.1.0 正式产品界面的游客体验版，入口为 `src/pages/Index.vue`。阶段 0 技术验证页 `src/pages/Preview.vue` 和相关测试代码继续保留，但不进入 Pages 默认首页。
+
+Pages 允许的功能包括首页、菜谱、采购准备、账本空状态、我的页面、50 道菜名、搜索、随机推荐、临时菜单新增和移除、游客偏好、本机保存恢复以及手机和桌面响应式布局。采购和账本仍保留真实空状态，不生成假食材、假金额或假库存。
+
+Pages 明确关闭真实邮箱注册、登录、密码重置、Supabase Auth、数据库读写、Storage 请求和跨设备同步。构建通过 `VITE_FOODDAY_PAGES_DEMO=1` 使 Supabase 客户端不创建，并清空构建时 Supabase 配置。正式本地 H5 不设置该开关，继续使用现有本机公开配置和已验证的真实账号功能。
+
+`pnpm build:pages` 直接构建正式页面，不临时改写 `src/pages.json`。构建失败时不会留下阶段 0 页面入口。产物使用 `/FoodDay/` base、PWA scope、`.nojekyll` 和 `foodday-v010-pages-*` 缓存版本。Service Worker 会清理旧的 `foodday-p0-*` 缓存，避免用户继续看到旧版技术验证页。
+
+Pages 构建验收已通过。静态浏览器测试覆盖 320、390、430 和 1280 宽度，验证游客首页、导航、菜名搜索、临时菜单、偏好保存及刷新恢复，并确认没有向 `*.supabase.co` 发起请求。真实认证仍只在本地 H5 验收，Pages 不承担正式认证部署。

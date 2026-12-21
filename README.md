@@ -75,3 +75,13 @@ V0.1.0 当前提供游客模式、50 道确认菜名、搜索、随机推荐、�
 Pages 构建不会注入 Supabase URL、publishable key 或其他认证配置，也不会发起 Supabase Auth、数据库或 Storage 请求。页面会显示账号登录和云端同步暂未开放的提示。本地正式 H5 仍保留真实邮箱认证和云端同步能力。
 
 生成 Pages 上传产物时运行 `pnpm build:pages`。构建产物使用 `/FoodDay/` 子路径、版本化 Service Worker 缓存和 `.nojekyll`。用户重新上传后需强制刷新一次，必要时在浏览器站点设置中删除旧的 FoodDay Service Worker 和缓存。
+
+## V0.1.0 迭代上传包位置
+
+当前可上传版本已整理到：
+
+$marker
+
+该文件夹内部已经包含仓库根目录需要的 .github、src、	ests、	ools、docs、package.json 和 pnpm-lock.yaml。上传时进入 V0.1.0，选择其中的全部内容上传到 GitHub 仓库根目录。不要把 V0.1.0 文件夹本身再套在仓库的 FoodDay 文件夹下面。
+
+迭代版本 已加入本地 .gitignore，不会被误带进项目根目录的公开仓库提交。

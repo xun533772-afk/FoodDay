@@ -12,7 +12,8 @@ const types = {
   '.js': 'application/javascript',
   '.webmanifest': 'application/manifest+json',
 }
-const preview = process.env.FOODDAY_STATIC_PREVIEW === '1' || process.env.FOODDAY_PAGES_SAFE === '1'
+const pagesGuest = process.env.FOODDAY_PAGES_SAFE === '1'
+const preview = process.env.FOODDAY_STATIC_PREVIEW === '1'
 const root = 'dist/build/h5'
 test('V0.1 H5: app shell, manifest, responsive menu, offline reload and scoped draft', async (t) => {
   const files = new Map()
@@ -43,7 +44,11 @@ test('V0.1 H5: app shell, manifest, responsive menu, offline reload and scoped d
   const page = await browser.newPage()
   page.setDefaultTimeout(8000)
   const errors = []
+  const supabaseRequests = []
   page.on('pageerror', (e) => errors.push(e.message))
+  page.on('request', (request) => {
+    if (new URL(request.url()).hostname.endsWith('.supabase.co')) supabaseRequests.push(request.url())
+  })
   await page.goto(`http://127.0.0.1:${server.address().port}/`)
   await page.waitForTimeout(500)
   const result = await page.evaluate(async () => {
@@ -60,7 +65,37 @@ test('V0.1 H5: app shell, manifest, responsive menu, offline reload and scoped d
     await page.getByText('饭饭日记', { exact: true }).waitFor()
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
-  if (preview) {
+  if (pagesGuest) {
+    await page.getByText('FoodDay V0.1.0 · 游客体验版。账号登录和云端同步将在正式网页认证方案完成后开放。', { exact: true }).waitFor()
+    assert.equal(await page.getByText('邮箱登录', { exact: true }).count(), 0)
+    assert.equal(await page.getByText('创建账号', { exact: true }).count(), 0)
+    assert.equal(await page.getByText('发送重置邮件', { exact: true }).count(), 0)
+
+    await page.locator('.bottom-nav uni-button').filter({ hasText: '菜谱' }).click()
+    await page.getByText('50 道确认菜名', { exact: true }).waitFor()
+    const search = page.locator('input[type=search]')
+    await search.fill('鸡丁')
+    await page.getByText('宫保鸡丁', { exact: true }).waitFor()
+    await page.getByText('+ 加入菜单', { exact: true }).click()
+
+    await page.locator('.bottom-nav uni-button').filter({ hasText: '采购' }).click()
+    await page.getByText('宫保鸡丁', { exact: true }).waitFor()
+    await page.getByText('移除', { exact: true }).click()
+    await page.getByText('还没有选菜。去菜谱页搜索并加入菜单。', { exact: true }).waitFor()
+
+    await page.locator('.bottom-nav uni-button').filter({ hasText: '我的' }).click()
+    await page.getByText('FoodDay V0.1.0 · 游客体验版', { exact: true }).waitFor()
+    const people = page.locator('input[type=number]')
+    await people.fill('4')
+    await page.getByText('保存偏好', { exact: true }).click()
+    await page.getByText('访客偏好已保存在本机', { exact: false }).waitFor()
+    await page.reload()
+    await page.locator('.bottom-nav uni-button').filter({ hasText: '我的' }).click()
+    assert.equal(await page.locator('input[type=number]').inputValue(), '4')
+    assert.deepEqual(supabaseRequests, [])
+    await page.locator('.bottom-nav uni-button').filter({ hasText: '首页' }).click()
+    await page.getByText('饭饭日记', { exact: true }).waitFor()
+  } else if (preview) {
     await page.getByText('未配置公开参数',{exact:true}).waitFor()
     assert.equal(await page.getByText('检测公开设置').count(),0)
   } else if (process.env.FOODDAY_LIVE === '1') {
@@ -78,7 +113,7 @@ test('V0.1 H5: app shell, manifest, responsive menu, offline reload and scoped d
         for (const key of await caches.keys()) {
           if (
             (await (await caches.open(key)).keys()).some(
-              (r) => new URL(r.url).origin !== location.origin,
+              (r) => new URL(r.url()).origin !== location.origin,
             )
           )
             return true
@@ -133,3 +168,11 @@ test('H5 canvas: downscale an original synthetic fixture to JPEG without upload'
   assert.equal(result.height, 800)
   assert.ok(result.after < result.before && result.after < 300 * 1024)
 })
+
+
+
+
+
+
+
+

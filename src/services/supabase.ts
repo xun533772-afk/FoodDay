@@ -1,8 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
 
+const pagesDemo = import.meta.env.VITE_FOODDAY_PAGES_DEMO === '1'
 const url = import.meta.env.VITE_SUPABASE_URL || ''
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || ''
-export const backendReady = /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && /^sb_publishable_[\w-]+$/.test(key)
+export const backendReady = !pagesDemo && /^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url) && /^sb_publishable_[\w-]+$/.test(key)
 
 function platformStorage() {
   return {
@@ -26,8 +27,8 @@ export const supabase = backendReady ? createClient(url, key, {
 
 export function emailCallback() {
   // The current Supabase allowlist includes the localhost:3000 validation origin.
-  // GitHub Pages builds clear public Supabase config and cannot use auth.
+  // GitHub Pages builds do not create a client and cannot use auth.
   return typeof window === 'undefined' ? undefined : `${window.location.origin}/`
 }
 
-
+export { pagesDemo }

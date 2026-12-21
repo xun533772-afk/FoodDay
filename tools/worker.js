@@ -12,7 +12,7 @@ self.addEventListener('activate', (event) =>
   event.waitUntil(
     (async () => {
       for (const name of await caches.keys()) {
-        if (name.startsWith('foodday-p0-') && name !== version) await caches.delete(name)
+        if ((name.startsWith('foodday-p0-') || name.startsWith('foodday-v010-pages-')) && name !== version) await caches.delete(name)
       }
       await self.clients.claim()
     })(),

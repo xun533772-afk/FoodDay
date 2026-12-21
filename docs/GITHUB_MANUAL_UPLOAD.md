@@ -103,3 +103,34 @@ GitHub Pages 不作为 V0.1.0 真实账号认证部署方案。真实认证继�
 - 检查 `dist/build/h5` 是否由 `pnpm build:pages` 生成。
 - 修复后本地运行 `pnpm typecheck`、`pnpm lint`、`pnpm test` 和 `pnpm build:pages`。
 - 仍失败时保留日志，禁止通过关闭安全检查或上传秘密来绕过失败。
+
+## 当前 Pages 上传包的额外检查
+
+本次更新后的 Pages 目标是 V0.1.0 游客体验版。上传后首页应显示正式 FoodDay 界面和“FoodDay V0.1.0 · 游客体验版”，不应显示阶段 0 技术验证页。
+
+重新上传前确认以下文件已经更新。
+
+- `tools/build-pages.mjs`
+- `tools/pwa.mjs`
+- `tools/worker.js`
+- `src/services/supabase.ts`
+- `src/stores.ts`
+- `src/pages/Index.vue`
+- `vite.config.ts`
+- `tests/browser.mjs`
+- `.github/workflows/pages.yml`
+- `src/manifest.json`
+- `index.html`
+- 本次更新的文档文件
+
+线上验收时检查首页、菜谱搜索“鸡丁”、随机推荐、临时菜单、我的页面游客偏好保存和刷新恢复。确认页面没有邮箱登录按钮，没有 Supabase 请求，没有旧阶段 0 文案。若看到旧页面，先强制刷新，再删除该站点的 Service Worker 和缓存后重新打开 `/FoodDay/`。
+
+## V0.1.0 迭代上传包位置
+
+当前可上传版本已整理到：
+
+$marker
+
+该文件夹内部已经包含仓库根目录需要的 .github、src、	ests、	ools、docs、package.json 和 pnpm-lock.yaml。上传时进入 V0.1.0，选择其中的全部内容上传到 GitHub 仓库根目录。不要把 V0.1.0 文件夹本身再套在仓库的 FoodDay 文件夹下面。
+
+迭代版本 已加入本地 .gitignore，不会被误带进项目根目录的公开仓库提交。

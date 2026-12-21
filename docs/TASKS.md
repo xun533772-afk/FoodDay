@@ -116,3 +116,24 @@ V0.1.0 的正式迁移执行申请不得在真实备份完成前提交为可执�
 - 完整 Supabase 灾备、微信真机、微信绑定、合法域名、主体资质、中国大陆网络充分验证和正式网页认证部署继续保留为延期事项。
 
 人工验收步骤见 `docs/PRODUCT_ACCEPTANCE_GUIDE.md`。版本交付操作见 `docs/GITHUB_MANUAL_UPLOAD.md`。没有用户最终确认，不进行提交、推送、标签发布或 V0.2.0 开发。
+
+## 2026-12-21 GitHub Pages 游客体验版调整
+
+状态：本地实现和 Pages 构建验收 PASS，等待用户重新上传并进行线上人工验收。
+
+- Pages 默认入口已切换为正式 `src/pages/Index.vue`。
+- `src/pages/Preview.vue` 和阶段 0 测试代码保留，不作为 Pages 默认首页。
+- Pages 只运行游客模式和本机存储，不注入 Supabase 配置，不调用 Auth、数据库或 Storage。
+- 本地正式 H5 继续保留邮箱认证、密码重置和 user_settings 云同步逻辑。
+- 已通过 typecheck、lint、18 项单元/集成测试、Pages 浏览器测试 2/2、H5 构建和微信小程序构建。
+- 线上重新部署和用户人工验收尚未执行，不能标记为线上 PASS。
+
+## V0.1.0 迭代上传包位置
+
+当前可上传版本已整理到：
+
+$marker
+
+该文件夹内部已经包含仓库根目录需要的 .github、src、	ests、	ools、docs、package.json 和 pnpm-lock.yaml。上传时进入 V0.1.0，选择其中的全部内容上传到 GitHub 仓库根目录。不要把 V0.1.0 文件夹本身再套在仓库的 FoodDay 文件夹下面。
+
+迭代版本 已加入本地 .gitignore，不会被误带进项目根目录的公开仓库提交。
