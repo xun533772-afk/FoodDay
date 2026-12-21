@@ -15,5 +15,14 @@ const pwa = spawnSync(process.execPath, ['tools/pwa.mjs'], { env, stdio: 'inheri
 if (pwa.status !== 0) {
   throw new Error(`PWA generation failed with exit code ${pwa.status ?? 'unknown'}`)
 }
-await writeFile('dist/build/h5/.nojekyll', '')
+const outputRoot = 'dist/build/h5'
+const forbiddenNames = ['本地支持资料', '迭代版本', '.env.local', 'node_modules', 'test-results']
+const { readdir } = await import('node:fs/promises')
+const outputEntries = await readdir(outputRoot, { recursive: true })
+const forbiddenOutput = outputEntries.filter((entry) => forbiddenNames.some((name) => entry.includes(name)))
+if (forbiddenOutput.length > 0) {
+  throw new Error(`Pages output contains private or local-only paths: ${forbiddenOutput.join(', ')}`)
+}
+await writeFile(`${outputRoot}/.nojekyll`, '')
 console.log('GitHub Pages V0.1.0 guest demo built at /FoodDay/.')
+

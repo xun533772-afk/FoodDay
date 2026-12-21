@@ -92,3 +92,22 @@ $marker
 该文件夹内部已经包含仓库根目录需要的 .github、src、	ests、	ools、docs、package.json 和 pnpm-lock.yaml。上传时进入 V0.1.0，选择其中的全部内容上传到 GitHub 仓库根目录。不要把 V0.1.0 文件夹本身再套在仓库的 FoodDay 文件夹下面。
 
 迭代版本 已加入本地 .gitignore，不会被误带进项目根目录的公开仓库提交。
+
+## 2026-12-21 目录整理交接
+
+本轮已在项目根目录建立 `迭代版本` 和 `本地支持资料`。原始目录没有删除。旧 GitHub 上传副本已复制到 `本地支持资料\临时资料\旧上传副本`，备份已按日期复制到 `本地支持资料\数据库备份`，恢复环境已复制到 `本地支持资料\数据库恢复`，PostgreSQL 工具已复制到 `本地支持资料\开发工具\PostgreSQL`。
+
+复制结果与旧目录一致。旧上传副本为 140 个文件和 1,088,764 bytes。FoodDay-Recovery 为 8,698 个文件和 339,549,934 bytes。FoodDay-Tools 为 68 个文件和 76,642,052 bytes。复制根目录 ACL 已核对匹配。完整记录位于 `本地支持资料\临时资料\目录迁移校验\目录迁移校验.json`。
+
+未删除的旧目录包括 `C:\Users\EDY\Documents\FoodDay-GitHub-Upload-v0.1.0`、`C:\Users\EDY\Documents\FoodDay-Recovery` 和 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\开发工具\PostgreSQL\FoodDay-Tools`。没有执行 Git 提交、推送、标签创建或 Supabase 操作。
+
+
+## 目录整理后的验证记录
+
+- `pnpm lint` 通过，保留原有 2 条单词组件名提示和 1 条全局样式提示。
+- `pnpm typecheck` 通过。
+- `pnpm test` 通过，18/18。
+- `pnpm build:h5` 通过，执行了 PWA 生成。
+- `pnpm build:mp-weixin` 通过。
+- `pnpm build:pages` 通过，Pages 私密路径扫描通过。
+- 由于数据库备份和恢复目录使用严格 ACL，普通 Codex 沙箱无权读取其文件，沙箱下直接运行 H5 会出现目录访问错误。使用保留 ACL 的本机提升权限执行后构建通过。数据库文件未授予 `CodexSandboxUsers` 读取权限。

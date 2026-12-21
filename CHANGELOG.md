@@ -129,3 +129,7 @@
 - Pages 关闭真实邮箱认证、密码重置、Supabase Auth、数据库读写、Storage 和跨设备同步，并提供清晰提示。
 - 构建使用 `/FoodDay/` 子路径和版本化 Service Worker 缓存，清理旧 `foodday-p0-*` 缓存。
 - 本地 Pages 构建和浏览器验收通过。线上重新部署由用户手动完成，未执行 GitHub 推送。
+
+## 目录整理记录
+
+`docs/LOCAL_FILE_MANAGEMENT.md` 现作为长期文件管理规范。目录整理只复制不删除，公开 GitHub 副本与备份、恢复、真实数据和临时资料分离。新增的安全版本快照脚本拒绝覆盖已有版本目录。

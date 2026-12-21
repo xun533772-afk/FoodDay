@@ -102,11 +102,16 @@ $root = Join-Path $env:LOCALAPPDATA 'FoodDay-Recovery'
 
 ## 2026-12-21 迁移后真实 public schema 隔离恢复结果
 
-用户批准使用迁移后的当前数据库状态补充备份，并批准本机隔离恢复。新增备份位于仓库外的 `C:\Users\EDY\Documents\FoodDay-Recovery\20261221-143416`。原有迁移前备份没有覆盖或删除。
+用户批准使用迁移后的当前数据库状态补充备份，并批准本机隔离恢复。新增备份位于仓库外的 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\20261221-143416`。原有迁移前备份没有覆盖或删除。
 
 本机使用已有 PostgreSQL 17.12 便携工具，在 `127.0.0.1:55258` 建立一次性临时实例，将 `public_schema.dump` 按 pre-data、data、post-data 顺序恢复到 `foodday_restore`。恢复前检查了归档清单、SHA-256 和目标地址，恢复后停止了临时 PostgreSQL 进程。
 
 本次本机数据库恢复和合成权限验收为 PASS。验证覆盖 `user_settings` 11 个字段、真实备份行数、主外键、索引、函数、触发器、RLS、FORCE RLS、策略、authenticated 列权限、A/B 合成用户隔离、伪造归属插入拒绝和两个独立会话的 version 冲突。
 
 该结果不代表 Auth 账号、Storage 图片对象、SMTP、回调地址、项目级设置或完整 Supabase 托管服务已经恢复。完整 Supabase 灾备继续保持 DEFERRED / NOT PASS，正式上线前仍需按分项清单完成覆盖审计和恢复方案确认。
+
+
+## 目录例外说明
+
+数据库备份、恢复环境和工具已复制到项目根目录的 `本地支持资料` 分类中。`restore-lab.ps1` 使用 `%LOCALAPPDATA%\FoodDay-Recovery` 的部分属于 Windows DPAPI 每用户系统目录例外，不进入 GitHub 上传副本。正式备份和恢复资料不得继续散落到该例外目录。
 

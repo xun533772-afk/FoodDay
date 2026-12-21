@@ -85,3 +85,9 @@ $marker
 该文件夹内部已经包含仓库根目录需要的 .github、src、	ests、	ools、docs、package.json 和 pnpm-lock.yaml。上传时进入 V0.1.0，选择其中的全部内容上传到 GitHub 仓库根目录。不要把 V0.1.0 文件夹本身再套在仓库的 FoodDay 文件夹下面。
 
 迭代版本 已加入本地 .gitignore，不会被误带进项目根目录的公开仓库提交。
+
+## 2026-12-21 本地目录统一整理
+
+项目新增本地文件管理规范，详见 `docs/LOCAL_FILE_MANAGEMENT.md`。当前已建立 `本地支持资料` 及其数据库备份、数据库恢复、开发工具、测试报告、产品截图和临时资料目录。旧的 `FoodDay-GitHub-Upload-v0.1.0`、`FoodDay-Recovery` 和 `FoodDay-Tools` 均保留，已复制并校验到新目录，未执行删除。
+
+`tools/backup-supabase.ps1` 和 `tools/check-supabase-connection.ps1` 在未传入路径时使用项目根目录下的本地支持资料路径。`tools/restore-public-backup.ps1` 将恢复目标限制在 `本地支持资料\数据库恢复`。`tools/create-github-upload-snapshot.ps1` 用于生成不覆盖历史版本的安全上传副本。

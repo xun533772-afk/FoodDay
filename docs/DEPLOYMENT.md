@@ -82,3 +82,7 @@ Pages 明确关闭真实邮箱注册、登录、密码重置、Supabase Auth、�
 `pnpm build:pages` 直接构建正式页面，不临时改写 `src/pages.json`。构建失败时不会留下阶段 0 页面入口。产物使用 `/FoodDay/` base、PWA scope、`.nojekyll` 和 `foodday-v010-pages-*` 缓存版本。Service Worker 会清理旧的 `foodday-p0-*` 缓存，避免用户继续看到旧版技术验证页。
 
 Pages 构建验收已通过。静态浏览器测试覆盖 320、390、430 和 1280 宽度，验证游客首页、导航、菜名搜索、临时菜单、偏好保存及刷新恢复，并确认没有向 `*.supabase.co` 发起请求。真实认证仍只在本地 H5 验收，Pages 不承担正式认证部署。
+
+## 目录整理后的部署隔离
+
+GitHub Pages 只从源码构建 `dist/build/h5`。`迭代版本` 与 `本地支持资料` 不参与构建，也不会被发布。Pages 构建脚本会在完成后检查输出目录中不存在本地资料、版本快照、`.env.local`、`node_modules` 和测试结果。

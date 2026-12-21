@@ -2,8 +2,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$BackupDirectory,
-    [string]$RecoveryRoot = "$env:USERPROFILE\Documents\FoodDay-Recovery",
-    [string]$ClientRoot = "$env:LOCALAPPDATA\FoodDay-Recovery\tools\pg17\pgsql\bin",
+    [string]$RecoveryRoot = '',
+    [string]$ClientRoot = '',
     [int]$Port = 0
 )
 
@@ -11,10 +11,10 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
 function Get-FullPath([string]$Path) { [IO.Path]::GetFullPath($Path) }
-function Assert-OutsideRepo([string]$Path, [string]$RepoPath) {
+function Assert-UnderRoot([string]$Path, [string]$AllowedRoot, [string]$Label) {
     $value = (Get-FullPath $Path).TrimEnd('\') + '\'
-    $repo = (Get-FullPath $RepoPath).TrimEnd('\') + '\'
-    if ($value.StartsWith($repo, [StringComparison]::OrdinalIgnoreCase)) { throw "Refusing a repository path: $Path" }
+    $allowed = (Get-FullPath $AllowedRoot).TrimEnd('\') + '\'
+    if (!$value.StartsWith($allowed, [StringComparison]::OrdinalIgnoreCase)) { throw "Refusing $Label outside $AllowedRoot`: $Path" }
 }
 function Get-FreePort {
     $listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
@@ -63,10 +63,14 @@ function Stop-LocalServer {
 }
 
 $repo = Get-FullPath (Join-Path $PSScriptRoot '..')
+$support = Join-Path $repo '本地支持资料'
+$backupRoot = Join-Path $support '数据库备份'
+if ([string]::IsNullOrWhiteSpace($RecoveryRoot)) { $RecoveryRoot = Join-Path $support '数据库恢复' }
+if ([string]::IsNullOrWhiteSpace($ClientRoot)) { $ClientRoot = Join-Path $support '开发工具\PostgreSQL\FoodDay-Tools' }
 $backup = Get-FullPath $BackupDirectory
 $recoveryRoot = Get-FullPath $RecoveryRoot
-Assert-OutsideRepo $backup $repo
-Assert-OutsideRepo $recoveryRoot $repo
+if ($backup.StartsWith($repo + '\', [StringComparison]::OrdinalIgnoreCase)) { Assert-UnderRoot $backup $backupRoot 'backup directory' }
+Assert-UnderRoot $recoveryRoot (Join-Path $support '数据库恢复') 'recovery root'
 if (!(Test-Path -LiteralPath $backup)) { throw "Backup directory not found: $backup" }
 if (!(Test-Path -LiteralPath $ClientRoot)) { throw "Client directory not found: $ClientRoot" }
 foreach ($name in @('public_schema.dump', 'public_data.dump', 'manifest.sha256.txt')) {
@@ -207,6 +211,7 @@ finally {
         }
     }
 }
+
 
 
 

@@ -87,7 +87,7 @@ P0-08 原生 PostgreSQL 的合成数据验证已通过。各类对象的导出�
 权限验证必须使用 `has_column_privilege` 或 `has_any_column_privilege`，不能用 `has_table_privilege` 判断字段级 INSERT/UPDATE。`FORCE RLS` 不等于超级用户或 BYPASSRLS 角色不可绕过，前端继续禁止 service role key。`owner_id` 暂不使用 `ON DELETE CASCADE`，因为账号注销的全业务数据删除顺序尚未作为产品决策确认。回滚脚本改为锁表并在发现任何数据时抛错。
 ## Windows 客户端与备份执行记录 · 2026-12-18
 
-- 已按用户批准下载 PostgreSQL 官方 EnterpriseDB Windows 二进制包并解压客户端文件到仓库外目录 `C:\Users\EDY\Documents\FoodDay-Tools\pg17-client-flat`。
+- 已按用户批准下载 PostgreSQL 官方 EnterpriseDB Windows 二进制包并解压客户端文件到仓库外目录 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\开发工具\PostgreSQL\FoodDay-Tools\pg17-client-flat`。
 - `pg_dump`、`pg_restore`、`psql` 版本均为 17.6，均已通过版本检查。
 - 未安装 PostgreSQL 服务器，未创建 Windows 数据库服务，未安装 Docker Desktop，未启用 WSL 2。
 - 下载归档 SHA-256 需要在本机执行 `Get-FileHash $env:TEMP\postgresql-17.6-1-windows-x64-binaries.zip -Algorithm SHA256` 后自行保存到私密工具记录，不写入仓库。
@@ -98,7 +98,7 @@ P0-08 原生 PostgreSQL 的合成数据验证已通过。各类对象的导出�
 
 已使用免费 Session pooler 完成一次真实 Supabase `public` schema 备份。Direct connection 因本机没有可用全局 IPv6 而不可用，Session pooler TCP 5432 可达。
 
-- 备份目录：`C:\Users\EDY\Documents\FoodDay-Recovery\20261221-104314`
+- 备份目录：`C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\20261221-104314`
 - 云端版本：PostgreSQL 17.12，aarch64 Linux
 - 客户端版本：PostgreSQL 17.6
 - SSL：`PGSSLMODE=require`
@@ -129,3 +129,14 @@ P0-08 原生 PostgreSQL 的合成数据验证已通过。各类对象的导出�
 `user_settings` 云端迁移已经完成，迁移后的 public schema 备份和本机隔离恢复已经通过。当前不重复执行数据库迁移、备份、恢复或 RLS 验收，除非后续代码修改影响数据库访问逻辑。
 
 采购、账本、库存和完整菜谱资料仍未进入当前数据库范围。完整 Supabase 灾备不能由 public schema 备份替代。Auth 账号、Storage 对象、SMTP、回调地址和项目设置仍需要正式上线前单独设计和验证。
+
+## 本地支持资料路径
+
+数据库备份和恢复资料按以下路径管理：
+
+- 数据库备份：`C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份`
+- 数据库恢复：`C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库恢复`
+- PostgreSQL 工具：`C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\开发工具\PostgreSQL`
+
+这些目录已加入 `.gitignore`，但手动上传 GitHub 前仍必须人工检查。
+

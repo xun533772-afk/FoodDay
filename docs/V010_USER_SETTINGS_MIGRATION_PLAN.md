@@ -224,7 +224,7 @@ commit;
 
 本次迁移不需要导出真实数据才能编写方案；执行云端导出仍未获批准。正式执行前的最低备份方案：
 
-1. 在仓库外建立私密目录，例如 `C:\Users\EDY\Documents\FoodDay-Recovery\YYYYMMDD-HHmm\`，不要放进仓库、GitHub、同步盘或截图。
+1. 在项目根目录下的私密支持目录建立备份，例如 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\YYYYMMDD-HHmm\`，不要放进仓库、GitHub、同步盘或截图。
 2. 保存 Supabase Dashboard 项目设置的脱敏记录、执行前对象清单、迁移 SQL、验证 SQL 和执行时间。
 3. 若云端已有业务数据，按 Supabase 官方当前支持范围分别备份数据库结构/数据、Auth 配置与账号、Storage 元数据/对象；不要把普通 SQL dump 当作完整备份。
 4. 对每个备份文件计算 SHA-256；恢复前核对哈希。
@@ -258,7 +258,7 @@ commit;
 
 1. 从 PostgreSQL 官方 Windows 安装包选择客户端工具，安装或解压到仓库外目录。
 2. 用 `Get-Command pg_dump, pg_restore, psql` 验证实际路径和版本。
-3. 在仓库外创建私密目录，例如 `C:\Users\EDY\Documents\FoodDay-Recovery\YYYYMMDD-HHmm\`。
+3. 在项目根目录下的私密支持目录创建备份，例如 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\YYYYMMDD-HHmm\`。
 4. 使用 Supabase Dashboard 的 Database connection string，选择与当前网络匹配的连接方式，并保留 SSL 要求。密码通过交互式提示或临时环境变量传入，不写入脚本、仓库或聊天。
 5. 用 `pg_dump --schema-only` 导出结构，再用 `pg_dump --data-only --exclude-schema=auth --exclude-schema=storage` 导出业务数据。每个文件计算 SHA-256。
 6. 另外记录 Auth、Storage 对象/元数据、RLS、回调和项目设置的覆盖范围，因为普通 `pg_dump` 不是完整 Supabase 备份。
@@ -267,11 +267,14 @@ commit;
 如果安装或连接失败，不执行迁移，由用户决定是否接受“新增空表、无既有 `user_settings` 数据”的风险。
 ## 10.2 客户端安装与真实备份状态更新 · 2026-12-18
 
-用户已批准安装必要的 Windows 原生 PostgreSQL 客户端。当前已准备 PostgreSQL 17.6 的 `pg_dump`、`pg_restore` 和 `psql`，目录位于仓库外 `C:\Users\EDY\Documents\FoodDay-Tools\pg17-client-flat`。没有安装 PostgreSQL 服务器，没有创建本地数据库服务，没有安装 Docker Desktop 或启用 WSL 2。
+用户已批准安装必要的 Windows 原生 PostgreSQL 客户端。当前已准备 PostgreSQL 17.6 的 `pg_dump`、`pg_restore` 和 `psql`，目录位于项目根目录的私密支持资料 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\开发工具\PostgreSQL\FoodDay-Tools\pg17-client-flat`。没有安装 PostgreSQL 服务器，没有创建本地数据库服务，没有安装 Docker Desktop 或启用 WSL 2。
 
 真实 Supabase 备份尚未执行。`pg_dump` 需要数据库 host、端口、数据库名、用户名和数据库密码。`.env.local` 中的 Supabase URL 与 publishable key 不是数据库连接凭据。当前不能猜测、重置或把密码写入任何记录，因此云端备份状态是 BLOCKED。
 
 备份执行手册为 [DB_BACKUP_RUNBOOK.md](DB_BACKUP_RUNBOOK.md)，脚本为 `tools/backup-supabase.ps1`。该脚本只导出 public schema 结构和业务数据，并记录 SHA-256 与 `pg_restore --list`。Auth、Storage 图片对象、项目设置、SMTP、回调、角色凭据和隔离恢复必须另行验证，不能把该脚本输出称为完整 Supabase 备份。
 
 最终迁移前只读权限验证脚本为 [V010_USER_SETTINGS_VERIFY.sql](V010_USER_SETTINGS_VERIFY.sql)。它使用 `has_column_privilege` 与 `has_any_column_privilege`，并验证 authenticated 无 DELETE、不能在 INSERT 时指定版本和时间列。
+
+
+
 

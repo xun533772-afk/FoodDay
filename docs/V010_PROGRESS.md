@@ -106,9 +106,9 @@ PRD 对 V0.1.0 范围检查通过。当前仍未完成独立浏览器配置文�
 
 用户确认迁移前备份不能代表当前 V0.1.0 状态，并批准补充迁移后备份和本机恢复。
 
-- 当前数据库备份目录：`C:\Users\EDY\Documents\FoodDay-Recovery\20261221-143416`。
+- 当前数据库备份目录：`C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\20261221-143416`。
 - 备份时云端 PostgreSQL 17.12，`user_settings` 真实数据 3 行，结构和数据归档、清单和 SHA-256 均通过。
-- 本机隔离恢复目录：`C:\Users\EDY\Documents\FoodDay-Recovery\restore-20261221-145413`。
+- 本机隔离恢复目录：`C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库恢复\restore-20261221-145413`。
 - 本机目标为 `127.0.0.1:55258`，恢复到 `foodday_restore` 后已停止临时 PostgreSQL 进程。
 - 结构、约束、函数、触发器、RLS、FORCE RLS、列权限、A/B 隔离和双会话 version 冲突测试：PASS。
 - 本机合成 `auth.users` 和 `auth.uid()` 只用于数据库外键及权限模拟，不等同于 Auth 账号恢复。
@@ -141,3 +141,4 @@ V0.1.0 收尾状态
 - 已准备仓库外安全上传副本 `FoodDay-GitHub-Upload-v0.1.0`，未推送 GitHub。
 - 完整 Supabase 灾备、微信真机及绑定、正式认证网页部署和中国大陆网络矩阵继续 DEFERRED / NOT PASS。
 - 不进入 V0.2.0，等待用户完成人工验收和最终交付确认。
+

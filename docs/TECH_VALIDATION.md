@@ -447,7 +447,7 @@ GitHub 官方页面指出 Pages 适用于公开仓库，项目站默认路径包
 用户选择 Direct connection 后，本机只发现 IPv6 回环地址 `::1`，没有可用的非回环 IPv6。当前项目 Direct 主机解析到 AAAA 地址，但 TCP 5432 测试失败。已判定 Direct connection 在当前网络不可用，改用 Supabase Dashboard 提供的免费 Session pooler 参数进行下一步连接测试。未购买 IPv4、未创建新项目、未修改云端。
 ### 真实 Supabase public schema 备份结果 · 2026-12-21
 
-备份目录：`C:\Users\EDY\Documents\FoodDay-Recovery\20261221-104314`
+备份目录：`C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\20261221-104314`
 
 | 项目 | 结果 |
 |---|---|
@@ -615,11 +615,11 @@ PRD 对 V0.1.0 范围的检查结论：游客本机菜单/偏好、邮箱注册/
 
 | 项目 | 状态 | 证据 |
 | --- | --- | --- |
-| 迁移后 public schema 结构备份 | PASS | `C:\Users\EDY\Documents\FoodDay-Recovery\20261221-143416\public_schema.dump` |
+| 迁移后 public schema 结构备份 | PASS | `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\20261221-143416\public_schema.dump` |
 | 迁移后 public schema 数据备份 | PASS | `public_data.dump`，备份时 `user_settings` 为 3 行 |
 | 归档清单和 SHA-256 | PASS | `pg_restore --list` 和 6 个文件 SHA-256 均通过 |
 | user_settings 及相关函数、触发器、RLS 归档覆盖 | PASS | 结构清单包含表、11 字段、函数、触发器、外键、策略和 ROW SECURITY |
-| 本机 public schema 隔离恢复 | PASS | `C:\Users\EDY\Documents\FoodDay-Recovery\restore-20261221-145413` |
+| 本机 public schema 隔离恢复 | PASS | `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库恢复\restore-20261221-145413` |
 | 本机结构、约束、函数和触发器 | PASS | 恢复后摘要通过 |
 | 本机 RLS、FORCE RLS 和列权限 | PASS | 合成身份 A/B 测试通过 |
 | 本机双会话乐观并发 | PASS | 第一个旧版本更新成功，第二个旧版本请求返回 0 行 |
@@ -661,3 +661,4 @@ GitHub 公开仓库只上传源码、文档、合法测试夹具和构建配置�
 | 本地正式 H5 | PASS | H5 构建通过，认证代码和公开配置路径未被 Pages 开关改写 |
 | 线上重新部署 | NOT RUN | 需要用户手动上传更新文件并等待 GitHub Actions |
 | 中国大陆网络矩阵 | NOT RUN | 保留原阶段 0 延期状态 |
+

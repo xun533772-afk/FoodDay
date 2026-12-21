@@ -4,11 +4,14 @@ param(
   [int]$Port = 5432,
   [string]$Database = 'postgres',
   [Parameter(Mandatory=$true)][string]$UserName,
-  [Parameter(Mandatory=$true)][string]$BackupRoot,
-  [string]$ClientRoot = 'C:\Users\EDY\Documents\FoodDay-Tools\pg17-client-flat'
+  [string]$BackupRoot = '',
+  [string]$ClientRoot = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if ([string]::IsNullOrWhiteSpace($BackupRoot)) { $BackupRoot = Join-Path $projectRoot '本地支持资料\数据库备份' }
+if ([string]::IsNullOrWhiteSpace($ClientRoot)) { $ClientRoot = Join-Path $projectRoot '本地支持资料\开发工具\PostgreSQL\FoodDay-Tools\pg17-client-flat' }
 $pgDump = Join-Path $ClientRoot 'pg_dump.exe'
 $pgRestore = Join-Path $ClientRoot 'pg_restore.exe'
 $psql = Join-Path $ClientRoot 'psql.exe'
@@ -55,3 +58,4 @@ finally {
   if ($null -eq $oldPassword) { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue } else { $env:PGPASSWORD = $oldPassword }
   if ($null -eq $oldSslMode) { Remove-Item Env:PGSSLMODE -ErrorAction SilentlyContinue } else { $env:PGSSLMODE = $oldSslMode }
 }
+

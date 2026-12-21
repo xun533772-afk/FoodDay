@@ -94,9 +94,9 @@ V0.1.0 的正式迁移执行申请不得在真实备份完成前提交为可执�
 
 状态：public schema 当前备份和本机隔离恢复 PASS，完整 Supabase 灾备 DEFERRED。
 
-- 新备份位于仓库外 `C:\Users\EDY\Documents\FoodDay-Recovery\20261221-143416`，原迁移前备份保留。
+- 新备份位于仓库外 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\20261221-143416`，原迁移前备份保留。
 - 云端版本 17.12，备份归档可读，SHA-256 校验通过，结构清单确认包含 `user_settings` 及其函数、触发器、约束、策略和 RLS。
-- 使用已有完整 PostgreSQL 17.12 便携工具恢复到 `127.0.0.1:55258`，恢复目录为 `C:\Users\EDY\Documents\FoodDay-Recovery\restore-20261221-145413`。
+- 使用已有完整 PostgreSQL 17.12 便携工具恢复到 `127.0.0.1:55258`，恢复目录为 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库恢复\restore-20261221-145413`。
 - 本机恢复后的结构、数据、权限、RLS、A/B 隔离和双会话 version 冲突测试通过，临时进程已停止。
 - Auth、Storage 实际对象、SMTP、回调地址和项目设置仍未恢复，不能把本次结果写成完整 Supabase 灾备 PASS。
 - 新增恢复脚本 `tools/restore-public-backup.ps1`，只允许仓库外备份和 `127.0.0.1` 目标。
@@ -137,3 +137,17 @@ $marker
 该文件夹内部已经包含仓库根目录需要的 .github、src、	ests、	ools、docs、package.json 和 pnpm-lock.yaml。上传时进入 V0.1.0，选择其中的全部内容上传到 GitHub 仓库根目录。不要把 V0.1.0 文件夹本身再套在仓库的 FoodDay 文件夹下面。
 
 迭代版本 已加入本地 .gitignore，不会被误带进项目根目录的公开仓库提交。
+
+## 目录整理与长期管理
+
+已建立 `docs/LOCAL_FILE_MANAGEMENT.md`，规定项目根目录、版本快照、本地支持资料、复制校验、ACL 保护和 GitHub 安全隔离流程。该流程不改变 V0.1.0 产品范围，也不进入 V0.2.0。
+
+- [x] 建立 `迭代版本` 和 `本地支持资料` 分类目录
+- [x] 复制并校验旧上传副本、数据库备份、恢复环境和 PostgreSQL 工具
+- [x] 保留旧目录，未执行删除
+- [x] 更新 `.gitignore`、备份脚本、连接脚本、恢复脚本和 Pages 输出保护
+- [x] 增加安全版本快照生成脚本
+- [x] 运行本轮目录整理后的完整 lint、typecheck、test 和三种构建验证（沙箱权限下 H5 会被私密 ACL 拦截，提升权限本机环境三种构建均通过）
+- [ ] 用户确认后手动上传新的 GitHub 版本快照
+
+

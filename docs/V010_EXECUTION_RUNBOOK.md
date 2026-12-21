@@ -4,8 +4,8 @@
 
 ## 执行前核对
 
-- 目标项目：FoodDay，项目 ref 应为 `jyarvudduckmsmcdmcyt`。
-- 备份目录：`C:\Users\EDY\Documents\FoodDay-Recovery\20261221-104314`。
+- 目标项目：FoodDay，项目 ref 应为 `<project-ref>`。
+- 备份目录：`C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\20261221-104314`。
 - 备份时间：2026-12-21 10:44:17 +08:00。
 - 迁移文件：`migrations/001_user_settings.sql`。
 - 迁移文件 SHA-256：`368926C66510AF5713359FE6028B35F0156F541BA1655613266F71FA0CA02924`。
@@ -36,3 +36,4 @@
 - authenticated DELETE 及 `owner_id`、`version`、`created_at`、`updated_at` 的列级写入：均受保护。
 - 不重复执行迁移，不执行回滚，不执行恢复。
 - 真实账号和业务数据联调需要另行确认。
+

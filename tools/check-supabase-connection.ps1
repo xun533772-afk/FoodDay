@@ -4,10 +4,12 @@ param(
   [int]$Port = 5432,
   [string]$Database = 'postgres',
   [Parameter(Mandatory=$true)][string]$UserName,
-  [string]$ClientRoot = 'C:\Users\EDY\Documents\FoodDay-Tools\pg17-client-flat'
+  [string]$ClientRoot = ''
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+$projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if ([string]::IsNullOrWhiteSpace($ClientRoot)) { $ClientRoot = Join-Path $projectRoot '本地支持资料\开发工具\PostgreSQL\FoodDay-Tools\pg17-client-flat' }
 $psql = Join-Path $ClientRoot 'psql.exe'
 if (!(Test-Path -LiteralPath $psql)) { throw "Missing PostgreSQL client: $psql" }
 $dns = Resolve-DnsName -Name $HostName -ErrorAction SilentlyContinue
@@ -36,3 +38,4 @@ finally {
   if ($null -eq $oldPassword) { Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue } else { $env:PGPASSWORD = $oldPassword }
   if ($null -eq $oldSslMode) { Remove-Item Env:PGSSLMODE -ErrorAction SilentlyContinue } else { $env:PGSSLMODE = $oldSslMode }
 }
+

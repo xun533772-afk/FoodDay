@@ -4,20 +4,20 @@
 
 ## 1. 安全边界
 
-- 备份目录必须位于仓库外，例如 `C:\Users\EDY\Documents\FoodDay-Recovery\20261218-1900`。
-- 备份文件不得放入 `C:\Users\EDY\Documents\APP\FoodDay`，不得上传 GitHub，不得放入公开同步目录。
+- 备份目录统一位于项目根目录下受 ACL 保护且被 `.gitignore` 排除的私密目录，例如 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\20261218-1900`。
+- 备份文件只能放入 `本地支持资料\数据库备份`，不得进入 `迭代版本`、GitHub、Pages 构建产物或公开同步目录。
 - `.env.local` 中的 Supabase URL 和 publishable key 不能用于 `pg_dump`。数据库连接需要 Supabase Dashboard 提供的 PostgreSQL 连接信息和数据库密码。
 - 密码只在本机命令运行期间通过安全提示进入临时进程环境变量，脚本不会写入密码文件、日志、代码或聊天记录。
 - 本流程不执行迁移、DROP、TRUNCATE、DELETE、恢复到云端，也不修改 Auth、Storage 或项目设置。
 
 ## 2. 已安装工具
 
-工具目录：`C:\Users\EDY\Documents\FoodDay-Tools\pg17-client-flat`
+工具目录：`C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\开发工具\PostgreSQL\FoodDay-Tools\pg17-client-flat`
 
 ```powershell
-& 'C:\Users\EDY\Documents\FoodDay-Tools\pg17-client-flat\pg_dump.exe' --version
-& 'C:\Users\EDY\Documents\FoodDay-Tools\pg17-client-flat\pg_restore.exe' --version
-& 'C:\Users\EDY\Documents\FoodDay-Tools\pg17-client-flat\psql.exe' --version
+& 'C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\开发工具\PostgreSQL\FoodDay-Tools\pg17-client-flat\pg_dump.exe' --version
+& 'C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\开发工具\PostgreSQL\FoodDay-Tools\pg17-client-flat\pg_restore.exe' --version
+& 'C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\开发工具\PostgreSQL\FoodDay-Tools\pg17-client-flat\psql.exe' --version
 ```
 
 当前版本为 PostgreSQL 17.6。没有安装 `postgres.exe`，没有创建 PostgreSQL Windows 服务。客户端版本需要与 Supabase 当前数据库主版本兼容。连接前以 Dashboard 显示的数据库版本为准，若版本不兼容，先停止备份。
@@ -51,7 +51,7 @@ Get-Help .\tools\backup-supabase.ps1 -Full
   -Port 5432 `
   -Database 'postgres' `
   -UserName '<从 Supabase Connect 页面复制>' `
-  -BackupRoot 'C:\Users\EDY\Documents\FoodDay-Recovery'
+  -BackupRoot 'C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份'
 ```
 
 脚本会创建按时间命名的私密目录，使用一次性密码提示，先执行只读连通性检查，再导出 `public` schema 的结构和业务数据。脚本不会导出 `auth`、`storage`、系统 schema 或角色密码哈希。
@@ -110,7 +110,7 @@ RLS 策略、函数和触发器若属于 `public` schema，通常包含在结构
 记录执行时间、项目 ref、迁移文件 SHA-256、验证 SQL 结果、备份目录、归档 SHA-256、恢复目标和恢复结果。不得记录密码、service role key、Auth token 或图片隐私信息。
 ### Direct connection / Session pooler 连接检查补充 · 2026-12-18
 
-本机只发现 IPv6 回环地址 `::1`，没有非回环全局 IPv6。Direct connection 主机 `db.jyarvudduckmsmcdmcyt.supabase.co` 解析到 AAAA 地址 `2406:da1a:109c:2600:a1e2:3f31:ca4e:5881`，未解析到 A 记录，TCP 5432 测试失败。因此本机当前不具备 Direct connection 的 IPv6 路径。
+本机只发现 IPv6 回环地址 `::1`，没有非回环全局 IPv6。Direct connection 主机 `db.<project-ref>.supabase.co` 解析到 AAAA 地址 `<supabase-ipv6-address>`，未解析到 A 记录，TCP 5432 测试失败。因此本机当前不具备 Direct connection 的 IPv6 路径。
 
 已新增 `tools/check-supabase-connection.ps1`。它会先检查 DNS 和 TCP，再由本机隐藏输入密码，执行 `select current_database(), current_user, version();`。密码不会写入参数、文件或日志。
 
@@ -127,14 +127,14 @@ Supabase Dashboard 的 Connect 面板应作为 Host、Port、Database、User 的
 
 本次使用现有 FoodDay Supabase 项目的 Session pooler 进行只读备份，没有执行云端迁移、恢复、删除或其他写入。
 
-- 迁移后备份目录为 `C:\Users\EDY\Documents\FoodDay-Recovery\20261221-143416`。
-- 原有迁移前备份 `C:\Users\EDY\Documents\FoodDay-Recovery\20261221-104314` 保留未修改。
+- 迁移后备份目录为 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\20261221-143416`。
+- 原有迁移前备份 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库备份\20261221-104314` 保留未修改。
 - 云端 PostgreSQL 版本为 17.12，本次备份使用 PostgreSQL 17.6 客户端，隔离恢复使用已存在的 PostgreSQL 17.12 便携运行文件。
 - `public_schema.dump`、`public_data.dump`、两个归档清单、连接记录和元数据均已生成。
 - 6 个备份文件的 SHA-256 校验通过，两个 custom archive 的 `pg_restore --list` 检查通过。
 - 备份时 `public.user_settings` 有 3 条真实业务数据，结构清单包含 `user_settings`、11 个字段、`foodday_settings_revision()`、`settings_revision`、外键、`own_settings` 策略和 RLS 标记。
 
-本机隔离恢复目录为 `C:\Users\EDY\Documents\FoodDay-Recovery\restore-20261221-145413`。恢复目标为 `127.0.0.1:55258/foodday_restore`，完成后临时 PostgreSQL 进程已停止。
+本机隔离恢复目录为 `C:\Users\EDY\Documents\APP\FoodDay\本地支持资料\数据库恢复\restore-20261221-145413`。恢复目标为 `127.0.0.1:55258/foodday_restore`，完成后临时 PostgreSQL 进程已停止。
 备份和恢复树的 Windows ACL 已收紧为当前用户、SYSTEM 和本机 Administrators，已移除 `CodexSandboxUsers` 读取权限。ACL 修复后备份 SHA-256 仍通过。
 
 - 结构恢复、业务数据恢复和恢复后摘要检查：PASS。
@@ -148,4 +148,14 @@ Supabase Dashboard 的 Connect 面板应作为 Host、Port、Database、User 的
 本轮遇到的本地兼容问题已经记录并修复。初始客户端平铺目录缺少 `share\postgres.bki`，已改用仓库外已有的完整 PostgreSQL 17.12 工具。空库自带 `public` schema，恢复前仅在本地临时库删除该空 schema，让归档创建自己的定义。恢复脚本还修正了空 `PGSSLMODE` 环境变量和默认 `version=1` 的并发测试假设。没有通过忽略错误获得 PASS。
 
 恢复脚本为 `tools/restore-public-backup.ps1`。它只接受仓库外备份目录，目标固定为 `127.0.0.1`，不使用 `--clean`，不连接 Supabase，完成后停止临时实例。
+
+
+## 目录整理后的备份路径
+
+默认备份目录为项目根目录下的 `本地支持资料\数据库备份`。默认 PostgreSQL 客户端目录为 `本地支持资料\开发工具\PostgreSQL\FoodDay-Tools\pg17-client-flat`。脚本仍允许显式传入路径，但正式备份必须放入数据库备份分类目录并保留 SHA-256 和归档清单。
+
+数据库恢复默认写入 `本地支持资料\数据库恢复`。恢复脚本拒绝将恢复目标指向其他项目目录。旧的仓库外目录仅作为历史资料保留，不再作为新备份的默认位置。
+
+
+
 
