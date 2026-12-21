@@ -45,3 +45,6 @@ supabase-backup-*
 *.json.enc
 *.json.age
 *.bundle.enc
+
+# Local versioned upload packages stay outside the public repository root.
+迭代版本/
