@@ -1,4 +1,4 @@
-name: Deploy GitHub Pages safe demo
+name: Deploy FoodDay V0.1.0 guest demo
 
 on:
   push:
@@ -29,7 +29,7 @@ jobs:
           node-version: 24.24.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile --ignore-scripts
-      - run: pnpm lint && pnpm typecheck && pnpm test && pnpm build:pages
+      - run: FOODDAY_PAGES_SAFE=1 pnpm lint && pnpm typecheck && pnpm test && pnpm build:pages
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist/build/h5
