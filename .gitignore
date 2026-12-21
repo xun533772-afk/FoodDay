@@ -48,3 +48,5 @@ supabase-backup-*
 
 # Local versioned upload packages stay outside the public repository root.
 迭代版本/
+/本地支持资料/
+
