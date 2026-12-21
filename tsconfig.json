@@ -1,0 +1,11 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["@dcloudio/types", "node", "vite/client"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue", "prototype/**/*.ts", "vite.config.ts"]
+}

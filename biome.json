@@ -1,0 +1,20 @@
+{
+  "html": { "experimentalFullSupportEnabled": true, "formatter": { "enabled": true } },
+  "formatter": { "indentStyle": "space", "lineWidth": 100 },
+  "javascript": { "formatter": { "quoteStyle": "single", "semicolons": "asNeeded" } },
+  "overrides": [
+    {
+      "includes": ["src/pages/**/*.vue"],
+      "linter": { "rules": { "a11y": { "useButtonType": "off" } } }
+    },
+    {
+      "includes": ["src/App.vue"],
+      "linter": {
+        "rules": {
+          "suspicious": { "useScopedStyles": "off" },
+          "correctness": { "noUnknownTypeSelector": "off" }
+        }
+      }
+    }
+  ]
+}

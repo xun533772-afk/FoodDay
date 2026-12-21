@@ -1,0 +1,85 @@
+import { createHash } from 'node:crypto'
+import { readdir, readFile, writeFile } from 'node:fs/promises'
+import { crc32, deflateSync } from 'node:zlib'
+
+// Original rice-bowl test icon. No external assets or image encoder dependency.
+function icon(n) {
+  const word = (number) => {
+    const b = Buffer.alloc(4)
+    b.writeUInt32BE(number)
+    return b
+  }
+  const chunk = (name, data) => {
+    const bytes = Buffer.concat([Buffer.from(name), data])
+    return Buffer.concat([word(data.length), bytes, word(crc32(bytes))])
+  }
+  const raw = Buffer.alloc(n * (3 * n + 1))
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) {
+      const x = j / n - 0.5,
+        y = i / n - 0.5
+      const bowl = y >= 0 && x * x + y * y < 0.08
+      const rice = y < -0.035 && x * x + 2 * y * y < 0.065
+      const yolk = (x - 0.06) ** 2 + (y + 0.105) ** 2 < 0.003
+      raw.writeUIntBE(
+        yolk ? 0xe5b17d : bowl || rice ? 0xfff9ed : 0x365843,
+        i * (3 * n + 1) + 1 + j * 3,
+        3,
+      )
+    }
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', Buffer.concat([word(n), word(n), Buffer.from([8, 2, 0, 0, 0])])),
+    chunk('IDAT', deflateSync(raw)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+const out = 'dist/build/h5/'
+const base = process.env.FOODDAY_GITHUB_PAGES === '1' ? '/FoodDay/' : '/'
+const diskPath = (url) => `${out}${url.slice(base.length)}`
+const icons = []
+for (const n of [192, 512]) {
+  const src = `${base}icon-${n}.png`
+  await writeFile(diskPath(src), icon(n))
+  icons.push({ src, sizes: `${n}x${n}`, type: 'image/png' })
+}
+await writeFile(
+  `${out}manifest.webmanifest`,
+  JSON.stringify({
+    name: '饭饭日记 · V0.1.0 游客体验版',
+    short_name: 'FoodDay V0.1.0',
+    start_url: base,
+    scope: base,
+    display: 'standalone',
+    background_color: '#f8f5ee',
+    theme_color: '#365843',
+    icons,
+  }),
+)
+const html = await readFile(`${out}index.html`, 'utf8')
+await writeFile(
+  `${out}index.html`,
+  html.replace(
+    '</head>',
+    `<link rel="manifest" href="${base}manifest.webmanifest">
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('${base}sw.js', { scope: '${base}' })</script></head>`,
+  ),
+)
+const paths = [
+  `${base}index.html`,
+  `${base}manifest.webmanifest`,
+  ...icons.map((i) => i.src),
+  ...(await readdir(`${out}assets`))
+    .filter((name) => /\.(js|css)$/.test(name))
+    .map((name) => `${base}assets/${name}`),
+]
+const worker = await readFile(new URL('worker.js', import.meta.url), 'utf8')
+const digest = createHash('sha256').update(worker).update(JSON.stringify(paths))
+for (const path of paths) digest.update(await readFile(diskPath(path)))
+const version = digest.digest('hex').slice(0, 16)
+await writeFile(
+  `${diskPath(`${base}sw.js`)}`,
+  `const version='foodday-v010-pages-${version}', base=${JSON.stringify(base)}, paths=${JSON.stringify(paths)};\n${worker}`,
+)
+console.log(`PWA ${version}, ${paths.length} static files`)
+
