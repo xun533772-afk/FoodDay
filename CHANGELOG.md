@@ -121,3 +121,11 @@
 - 当前仓库没有提交，GitHub 上传和 v0.1.0 标签仍需用户手动操作并单独确认。
 - 完整 Supabase 灾备、微信真机及账号绑定、正式网页认证部署和中国大陆网络矩阵继续 DEFERRED / NOT PASS。
 - 2026-12-21 修复 `tools/build-pages.mjs` 的失败清理逻辑。构建异常时也会恢复 `src/pages.json`，避免本地开发入口残留为 GitHub Pages 技术验证页。已重跑 Pages 构建，源码入口恢复检查通过，产物不包含 Supabase URL 或 key 字面值。
+
+## 2026-12-21 — GitHub Pages 切换到 V0.1.0 游客体验版
+
+- Pages 默认入口切换为正式 `src/pages/Index.vue`，不再使用阶段 0 `Preview.vue` 作为默认首页。
+- Pages 开放游客产品界面、本机菜单、本机偏好、50 道菜名、搜索、随机推荐、临时菜单和响应式布局。
+- Pages 关闭真实邮箱认证、密码重置、Supabase Auth、数据库读写、Storage 和跨设备同步，并提供清晰提示。
+- 构建使用 `/FoodDay/` 子路径和版本化 Service Worker 缓存，清理旧 `foodday-p0-*` 缓存。
+- 本地 Pages 构建和浏览器验收通过。线上重新部署由用户手动完成，未执行 GitHub 推送。

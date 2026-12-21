@@ -34,6 +34,7 @@ export default defineConfig(({ mode, isPreview }) => {
       ? {
           'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(''),
           'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(''),
+          'import.meta.env.VITE_FOODDAY_PAGES_DEMO': JSON.stringify('1'),
         }
       : undefined,
     plugins: [uni(), process.env.FOODDAY_BUNDLE_PROBE === '1' && bundleProbe],

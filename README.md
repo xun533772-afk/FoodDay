@@ -67,3 +67,11 @@ pnpm dev:h5
 V0.1.0 当前提供游客模式、50 道确认菜名、搜索、随机推荐、临时菜单、邮箱账号入口、首次偏好表单和 user_settings 云端同步。采购和账本保持明确空状态，完整菜谱资料、库存、真实采购计算和账本流水属于后续版本。
 
 当前截图只保存在本机临时目录，不上传公开仓库。GitHub Pages 继续是无认证静态安全演示，不能作为真实账号认证部署方案。
+
+## V0.1.0 GitHub Pages 游客体验版
+
+当前 GitHub Pages 构建默认使用正式产品入口 `src/pages/Index.vue`，不会把阶段 0 的 `Preview.vue` 作为首页。Pages 只开放游客体验、本机菜单、本机偏好保存、50 道菜名、搜索、随机推荐、临时菜单和响应式页面。
+
+Pages 构建不会注入 Supabase URL、publishable key 或其他认证配置，也不会发起 Supabase Auth、数据库或 Storage 请求。页面会显示账号登录和云端同步暂未开放的提示。本地正式 H5 仍保留真实邮箱认证和云端同步能力。
+
+生成 Pages 上传产物时运行 `pnpm build:pages`。构建产物使用 `/FoodDay/` 子路径、版本化 Service Worker 缓存和 `.nojekyll`。用户重新上传后需强制刷新一次，必要时在浏览器站点设置中删除旧的 FoodDay Service Worker 和缓存。

@@ -72,3 +72,13 @@ FoodDay 已进入 V0.1.0 最终产品体验验收和版本交付准备阶段。�
 ## 本轮额外修复
 
 `tools/build-pages.mjs` 曾在构建失败时留下临时的阶段 0 页面入口。本轮已改为无论成功或失败都恢复 `src/pages.json`，并验证正式入口仍为 `pages/Index`。这项修复只影响本地构建清理，不修改云端数据。
+
+## 2026-12-21 GitHub Pages 游客体验版调整
+
+本轮已完成 Pages 展示目标调整。`tools/build-pages.mjs` 不再临时改写应用入口，GitHub Pages 直接构建正式 `Index.vue`。`Preview.vue` 仍作为阶段 0 技术验证页保留。
+
+Pages 仅开放游客体验和本机数据保存，页面显示“FoodDay V0.1.0 · 游客体验版”，并提示账号登录和云端同步将在正式网页认证方案完成后开放。Pages 构建不会创建 Supabase client，也不会向 Supabase 发起请求。本地正式 H5 的真实邮箱认证和云端同步不受影响。
+
+本轮本地证据包括 typecheck、lint、18/18 自动化测试、Pages 游客浏览器测试 2/2、H5 构建和 mp-weixin 构建。Pages 线上重新部署、GitHub Actions 运行和用户人工验收仍待用户手动完成。没有执行提交、推送或发布。
+
+重新上传文件重点包括 `tools/build-pages.mjs`、`tools/pwa.mjs`、`tools/worker.js`、`src/services/supabase.ts`、`src/stores.ts`、`src/pages/Index.vue`、`vite.config.ts`、`tests/browser.mjs`、`.github/workflows/pages.yml`、`src/manifest.json`、`index.html` 以及本轮更新的文档。不要上传 `.env.local`、`dist`、`test-results`、备份、恢复目录、日志、密码、Token 或真实用户数据。

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>FoodDay 阶段 0 · 云端权限验证</title>
+    <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f8f5ee;
+      color: #273d31;
+      font:
+        16px / 1.6 system-ui,
+        sans-serif;
+    }
+    main {
+      max-width: 720px;
+      margin: auto;
+      padding: 32px 20px;
+    }
+    section {
+      background: #fffefa;
+      border: 1px solid #e4e4d9;
+      border-radius: 16px;
+      margin: 16px 0;
+      padding: 20px;
+    }
+    label {
+      display: block;
+      margin-top: 12px;
+      font-weight: 600;
+    }
+    input,
+    button {
+      width: 100%;
+      padding: 11px;
+      border: 1px solid #c2cebf;
+      border-radius: 9px;
+      font: inherit;
+    }
+    button {
+      margin-top: 16px;
+      background: #335b41;
+      color: white;
+      border: 0;
+      cursor: pointer;
+    }
+    button:disabled {
+      opacity: 0.6;
+    }
+    output {
+      display: block;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: #ebefe6;
+      padding: 14px;
+      border-radius: 10px;
+    }
+    .warning {
+      background: #fff0df;
+      padding: 12px;
+      border-radius: 10px;
+    }
+    </style>
+    <script type="module" src="/cloud-probe.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1>Supabase 云端 RLS / 事务验证</h1>
+      <p class="warning">
+        仅在项目所有者批准临时表 SQL
+        并完成部署后使用。需要两个已确认的测试账号。密码仅用于本次密码登录，不会写入本地存储、输出或发送给验证页服务端。
+      </p>
+      <section>
+        <h2>测试账号 A</h2>
+        <label for="email-a">邮箱</label><input id="email-a" type="email" autocomplete="off">
+        <label for="password-a">测试密码</label><input
+          id="password-a"
+          type="password"
+          autocomplete="new-password"
+        >
+      </section>
+      <section>
+        <h2>测试账号 B</h2>
+        <label for="email-b">邮箱</label><input id="email-b" type="email" autocomplete="off">
+        <label for="password-b">测试密码</label><input
+          id="password-b"
+          type="password"
+          autocomplete="new-password"
+        >
+        <button id="run" type="button">运行权限与事务测试</button>
+      </section>
+      <output id="result" aria-live="polite"
+        >页面加载不访问云端。点击按钮才会使用输入的账号登录并执行测试。</output
+      >
+    </main>
+  </body>
+</html>
