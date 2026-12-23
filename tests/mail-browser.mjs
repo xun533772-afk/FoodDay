@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { chromium } from 'playwright-core'
+import { launchIsolatedBrowser } from '../tools/browser-launcher.mjs'
 import { serveMailProbe } from '../tools/mail-probe.mjs'
 
 // No real credentials or live outbound requests. Only synthetic Auth responses.
@@ -13,10 +13,7 @@ test('local mail probe: explicit submit, PKCE, login, recovery and failure handl
   const base = `http://localhost:${server.address().port}/`
   assert.equal((await fetch(`${base}.env.local`)).status, 404)
   assert.equal((await fetch(base, { method: 'POST' })).status, 405)
-  const browser = await chromium.launch({
-    channel: process.env.BROWSER_CHANNEL || 'chrome',
-    headless: true,
-  })
+  const browser = await launchIsolatedBrowser({ purpose: 'local-mail-probe-fixture' })
   t.after(() => browser.close())
   const page = await browser.newPage({ serviceWorkers: 'block' })
   page.setDefaultTimeout(5000)
@@ -161,3 +158,6 @@ test('local mail probe: explicit submit, PKCE, login, recovery and failure handl
   assert.ok(!(await page.locator('#result').innerText()).includes(email))
   assert.equal(await page.evaluate(() => Object.keys(localStorage).length), 0)
 })
+
+
+

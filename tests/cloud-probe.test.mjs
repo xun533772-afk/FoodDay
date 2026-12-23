@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { chromium } from 'playwright-core'
+import { browserConfigurationStatus, launchIsolatedBrowser } from '../tools/browser-launcher.mjs'
 import { assertCloudProbeApproved, serveCloudProbe } from '../tools/cloud-probe.mjs'
 
 test('cloud probe requires explicit local approval switch', () => {
@@ -10,15 +10,14 @@ test('cloud probe requires explicit local approval switch', () => {
 })
 
 test('cloud RLS probe: browser flow, no remote requests until submit, and in-memory credentials', async (t) => {
+  const browserConfig = browserConfigurationStatus()
+  if (browserConfig.status !== 'READY') return t.skip(`${browserConfig.status}: ${browserConfig.reason}`)
   const origin = 'https://fixture.supabase.co'
   const server = await serveCloudProbe(origin, 'sb_publishable_fixture', 0)
   t.after(() => server.close())
   assert.equal(server.address().address, '127.0.0.1')
   const base = `http://localhost:${server.address().port}/cloud-probe`
-  const browser = await chromium.launch({
-    channel: process.env.BROWSER_CHANNEL || 'chrome',
-    headless: true,
-  })
+  const browser = await launchIsolatedBrowser({ purpose: 'local-cloud-probe-fixture' })
   t.after(() => browser.close())
   const page = await browser.newPage()
   page.setDefaultTimeout(5000)
@@ -125,3 +124,6 @@ test('cloud RLS probe: browser flow, no remote requests until submit, and in-mem
   assert.equal(rows.length, 1)
   assert.equal(rows[0].owner_id, 'user-a')
 })
+
+
+

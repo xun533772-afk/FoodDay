@@ -24,5 +24,5 @@ if (forbiddenOutput.length > 0) {
   throw new Error(`Pages output contains private or local-only paths: ${forbiddenOutput.join(', ')}`)
 }
 await writeFile(`${outputRoot}/.nojekyll`, '')
-console.log('GitHub Pages V0.1.0 guest demo built at /FoodDay/.')
+console.log('GitHub Pages V0.2.0 guest demo built at /FoodDay/.')
 

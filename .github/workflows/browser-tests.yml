@@ -1,0 +1,70 @@
+name: FoodDay Linux browser tests
+
+on:
+  push:
+    branches:
+      - test/v020-linux-ci
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: foodday-linux-browser-tests
+  cancel-in-progress: false
+
+jobs:
+  browser-tests:
+    name: Guest browser regression (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: true
+      FOODDAY_PAGES_SAFE: '1'
+      FOODDAY_LIVE: '0'
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        with:
+          version: 11.25.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Install official Playwright Chromium
+        run: node node_modules/playwright-core/cli.js install chromium
+
+      - name: Configure runner-local browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          browser_path="$(node --input-type=module -e "import { chromium } from 'playwright-core'; process.stdout.write(chromium.executablePath())")"
+          test -x "$browser_path"
+          case "$browser_path" in
+            "$HOME/.cache/ms-playwright/"*) ;;
+            *) echo "Unexpected browser path: $browser_path" >&2; exit 1 ;;
+          esac
+          echo "FOODDAY_BROWSER_EXECUTABLE=$browser_path" >> "$GITHUB_ENV"
+          echo "Playwright browser path is runner-local and isolated from user profiles."
+
+      - name: Run lint, typecheck, and unit tests
+        run: |
+          pnpm lint
+          pnpm typecheck
+          pnpm test
+
+      - name: Build Pages guest artifact locally
+        run: pnpm build:pages
+
+      - name: Run serial guest browser regression
+        run: pnpm test:browser
+

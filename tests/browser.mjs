@@ -1,56 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createServer } from 'node:http'
-import { readFile, readdir, stat } from 'node:fs/promises'
-import { extname, join } from 'node:path'
-import { chromium } from 'playwright-core'
-
-const types = {
-  '.html': 'text/html',
-  '.png': 'image/png',
-  '.css': 'text/css',
-  '.js': 'application/javascript',
-  '.webmanifest': 'application/manifest+json',
-}
-const pagesGuest = process.env.FOODDAY_PAGES_SAFE === '1'
+import { launchIsolatedBrowser } from '../tools/browser-launcher.mjs'
+import { launchApp } from './browser-app.mjs'
 const preview = process.env.FOODDAY_STATIC_PREVIEW === '1'
-const root = 'dist/build/h5'
-test('V0.1 H5: app shell, manifest, responsive menu, offline reload and scoped draft', async (t) => {
-  const files = new Map()
-  for (const name of await readdir(root, { recursive: true })) {
-    const file = join(root, name)
-    if ((await stat(file)).isFile())
-      files.set(`/${name.replaceAll('\\', '/')}`, await readFile(file))
-  }
-  const server = createServer((req, res) => {
-    const rawPath = req.url === '/' ? '/index.html' : req.url
-    const path = rawPath.startsWith('/FoodDay/') ? rawPath.slice('/FoodDay'.length) : rawPath
-    if (!files.has(path)) return res.writeHead(404).end()
-    res
-      .writeHead(200, {
-        'Content-Type': types[extname(path)] || 'application/octet-stream',
-        'Cache-Control': 'no-store',
-      })
-      .end(files.get(path))
-  })
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  t.after(() => server.close())
-  const browser = await chromium.launch({
-    channel: process.env.BROWSER_CHANNEL || 'chrome',
-    headless: true,
-  })
-  t.after(() => browser.close())
-  console.log('Browser', browser.version())
-  const page = await browser.newPage()
-  page.setDefaultTimeout(8000)
-  const errors = []
-  const supabaseRequests = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('request', (request) => {
-    if (new URL(request.url()).hostname.endsWith('.supabase.co')) supabaseRequests.push(request.url())
-  })
-  await page.goto(`http://127.0.0.1:${server.address().port}/`)
-  await page.waitForTimeout(500)
+test('H5 shell, manifest, responsive menu and guest preferences',async(t)=>{
+  const {page,pagesGuest,errors,supabaseRequests} = await launchApp(t)
   const result = await page.evaluate(async () => {
     const manifest = await (await fetch(document.querySelector('link[rel=manifest]').href)).json()
     return Promise.all(
@@ -66,17 +20,17 @@ test('V0.1 H5: app shell, manifest, responsive menu, offline reload and scoped d
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   }
   if (pagesGuest) {
-    await page.getByText('FoodDay V0.1.0 · 游客体验版。账号登录和云端同步将在正式网页认证方案完成后开放。', { exact: true }).waitFor()
+    await page.getByText('FoodDay V0.2.0 · 游客体验版。账号登录和云端同步将在正式网页认证方案完成后开放。', { exact: true }).waitFor()
     assert.equal(await page.getByText('邮箱登录', { exact: true }).count(), 0)
     assert.equal(await page.getByText('创建账号', { exact: true }).count(), 0)
     assert.equal(await page.getByText('发送重置邮件', { exact: true }).count(), 0)
 
     await page.locator('.bottom-nav uni-button').filter({ hasText: '菜谱' }).click()
-    await page.getByText('50 道确认菜名', { exact: true }).waitFor()
-    const search = page.locator('input[type=search]')
+    await page.getByText('50 道家常菜谱', { exact: true }).waitFor()
+    const search = page.locator('.search input')
     await search.fill('鸡丁')
     await page.getByText('宫保鸡丁', { exact: true }).waitFor()
-    await page.getByText('+ 加入菜单', { exact: true }).click()
+    await page.locator('.recipe-grid .menu-action').click()
 
     await page.locator('.bottom-nav uni-button').filter({ hasText: '采购' }).click()
     await page.getByText('宫保鸡丁', { exact: true }).waitFor()
@@ -84,7 +38,7 @@ test('V0.1 H5: app shell, manifest, responsive menu, offline reload and scoped d
     await page.getByText('还没有选菜。去菜谱页搜索并加入菜单。', { exact: true }).waitFor()
 
     await page.locator('.bottom-nav uni-button').filter({ hasText: '我的' }).click()
-    await page.getByText('FoodDay V0.1.0 · 游客体验版', { exact: true }).waitFor()
+    await page.getByText('FoodDay V0.2.0 · 游客体验版', { exact: true }).waitFor()
     const people = page.locator('input[type=number]')
     await people.fill('4')
     await page.getByText('保存偏好', { exact: true }).click()
@@ -127,14 +81,11 @@ test('V0.1 H5: app shell, manifest, responsive menu, offline reload and scoped d
   await page.reload()
   await page.getByText('饭饭日记', { exact: true }).waitFor()
   assert.deepEqual(errors, [])
-  await page.screenshot({ path: 'test-results/p0.png', fullPage: true })
+
 })
 
 test('H5 canvas: downscale an original synthetic fixture to JPEG without upload', async (t) => {
-  const browser = await chromium.launch({
-    channel: process.env.BROWSER_CHANNEL || 'chrome',
-    headless: true,
-  })
+  const browser = await launchIsolatedBrowser({ purpose: 'canvas-fixture' })
   t.after(() => browser.close())
   const page = await browser.newPage()
   const result = await page.evaluate(async () => {
@@ -168,6 +119,7 @@ test('H5 canvas: downscale an original synthetic fixture to JPEG without upload'
   assert.equal(result.height, 800)
   assert.ok(result.after < result.before && result.after < 300 * 1024)
 })
+
 
 
 

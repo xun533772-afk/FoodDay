@@ -46,8 +46,8 @@ for (const n of [192, 512]) {
 await writeFile(
   `${out}manifest.webmanifest`,
   JSON.stringify({
-    name: '饭饭日记 · V0.1.0 游客体验版',
-    short_name: 'FoodDay V0.1.0',
+    name: '饭饭日记 · V0.2.0 游客体验版',
+    short_name: 'FoodDay V0.2.0',
     start_url: base,
     scope: base,
     display: 'standalone',
@@ -79,7 +79,7 @@ for (const path of paths) digest.update(await readFile(diskPath(path)))
 const version = digest.digest('hex').slice(0, 16)
 await writeFile(
   `${diskPath(`${base}sw.js`)}`,
-  `const version='foodday-v010-pages-${version}', base=${JSON.stringify(base)}, paths=${JSON.stringify(paths)};\n${worker}`,
+  `const version='foodday-v020-pages-${version}', base=${JSON.stringify(base)}, paths=${JSON.stringify(paths)};\n${worker}`,
 )
 console.log(`PWA ${version}, ${paths.length} static files`)
 

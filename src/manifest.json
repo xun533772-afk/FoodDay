@@ -1,8 +1,8 @@
 {
-  "name": "饭饭日记 · V0.1.0",
+  "name": "饭饭日记 · V0.2.0",
   "appid": "",
-  "versionName": "0.1.0",
-  "versionCode": "2",
+  "versionName": "0.2.0",
+  "versionCode": "3",
   "vueVersion": "3",
   "h5": { "router": { "mode": "hash", "base": "/" } },
   "mp-weixin": {

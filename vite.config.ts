@@ -19,7 +19,8 @@ const bundleProbe: Plugin = {
 export default defineConfig(({ mode, isPreview }) => {
   if (isPreview) return {}
   const githubPages = process.env.FOODDAY_GITHUB_PAGES === '1'
-  const env = githubPages ? {} : loadEnv(mode, process.cwd(), 'VITE_')
+  const fixture = !githubPages && process.env.FOODDAY_FIXTURE === '1'
+  const env = githubPages || fixture ? {} : loadEnv(mode, process.cwd(), 'VITE_')
   const url = env.VITE_SUPABASE_URL
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY
   if (
@@ -30,14 +31,15 @@ export default defineConfig(({ mode, isPreview }) => {
   }
   return {
     base: githubPages ? '/FoodDay/' : '/',
-    define: githubPages
-      ? {
-          'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(''),
-          'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(''),
-          'import.meta.env.VITE_FOODDAY_PAGES_DEMO': JSON.stringify('1'),
-        }
-      : undefined,
+    define:
+      githubPages || fixture
+        ? {
+            'import.meta.env.VITE_SUPABASE_URL': JSON.stringify(''),
+            'import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY': JSON.stringify(''),
+            'import.meta.env.VITE_FOODDAY_PAGES_DEMO': JSON.stringify(githubPages ? '1' : '0'),
+            'import.meta.env.VITE_FOODDAY_FIXTURE': JSON.stringify(fixture ? '1' : '0'),
+          }
+        : { 'import.meta.env.VITE_FOODDAY_FIXTURE': JSON.stringify('0') },
     plugins: [uni(), process.env.FOODDAY_BUNDLE_PROBE === '1' && bundleProbe],
   }
 })
-

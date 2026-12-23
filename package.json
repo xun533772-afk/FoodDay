@@ -1,6 +1,6 @@
 {
   "name": "foodday",
-  "version": "0.1.0-dev",
+  "version": "0.2.0-dev",
   "private": true,
   "packageManager": "pnpm@11.25.0",
   "scripts": {
@@ -8,7 +8,7 @@
     "lint": "biome lint src tests tools prototype vite.config.ts",
     "typecheck": "vue-tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
-    "test:browser": "node --test tests/browser.mjs",
+    "test:browser": "node --test --test-concurrency=1 tests/browser.mjs tests/browser-v020.mjs tests/browser-e.mjs tests/browser-f.mjs",
     "probe:mail": "node tools/mail-probe.mjs",
     "test:mail": "node --test tests/mail-browser.mjs",
     "probe:network": "node tools/network.mjs",
@@ -42,3 +42,4 @@
     "vue-tsc": "3.4.2"
   }
 }
+
