@@ -56,15 +56,87 @@ jobs:
           echo "FOODDAY_BROWSER_EXECUTABLE=$browser_path" >> "$GITHUB_ENV"
           echo "Playwright browser path is runner-local and isolated from user profiles."
 
-      - name: Run lint, typecheck, and unit tests
+      - name: Run lint
+        run: pnpm lint
+
+      - name: Run typecheck
+        run: pnpm typecheck
+
+      - name: Run non-browser unit tests
+        run: pnpm test
+
+      - name: Check Chromium sandbox prerequisites
+        shell: bash
         run: |
-          pnpm lint
-          pnpm typecheck
-          pnpm test
+          set -u
+          echo "runner_os=${RUNNER_OS:-unknown}"
+          echo "runner_arch=${RUNNER_ARCH:-unknown}"
+          echo "runner_image=${ImageOS:-unknown}/${ImageVersion:-unknown}"
+          echo "kernel=$(uname -srvm)"
+          if [ -r /etc/os-release ]; then
+            . /etc/os-release
+            echo "linux_distribution=${PRETTY_NAME:-unknown}"
+          fi
+          echo "uid=$(id -u) gid=$(id -g)"
+          echo "node=$(node --version) pnpm=$(pnpm --version)"
+          browser_path="${FOODDAY_BROWSER_EXECUTABLE:-}"
+          if [ -n "$browser_path" ]; then
+            display_path="${browser_path/#$HOME/\$HOME}"
+            echo "chromium_executable=$display_path"
+            if [ -x "$browser_path" ]; then
+              stat -c 'chromium_mode=%a owner=%U group=%G' "$browser_path" 2>/dev/null || true
+            else
+              echo "chromium_executable_is_not_executable=true"
+            fi
+            sandbox_helper="$(find "$(dirname "$browser_path")" -maxdepth 2 -type f \( -name chrome-sandbox -o -name chrome_sandbox \) -print -quit 2>/dev/null || true)"
+            if [ -n "$sandbox_helper" ]; then
+              helper_display="${sandbox_helper/#$HOME/\$HOME}"
+              echo "chromium_suid_helper=$helper_display"
+              stat -c 'chromium_suid_helper_mode=%a owner=%U group=%G' "$sandbox_helper" 2>/dev/null || true
+            else
+              echo "chromium_suid_helper=not-found"
+            fi
+          else
+            echo "chromium_executable=not-configured"
+          fi
+          if [ -r /proc/sys/kernel/unprivileged_userns_clone ]; then
+            echo "kernel_unprivileged_userns_clone=$(cat /proc/sys/kernel/unprivileged_userns_clone)"
+          else
+            echo "kernel_unprivileged_userns_clone=unavailable"
+          fi
+          if [ -r /proc/sys/user/max_user_namespaces ]; then
+            echo "kernel_max_user_namespaces=$(cat /proc/sys/user/max_user_namespaces)"
+          else
+            echo "kernel_max_user_namespaces=unavailable"
+          fi
+          if [ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            echo "apparmor_restrict_unprivileged_userns=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)"
+          else
+            echo "apparmor_restrict_unprivileged_userns=unavailable"
+          fi
+          if [ -r /sys/kernel/security/apparmor/profiles ]; then
+            echo "apparmor_profiles_count=$(wc -l < /sys/kernel/security/apparmor/profiles)"
+          else
+            echo "apparmor_profiles_count=unavailable"
+          fi
+          if command -v aa-status >/dev/null 2>&1; then
+            if aa-status --enabled >/dev/null 2>&1; then
+              echo "apparmor_enabled=true"
+            else
+              echo "apparmor_enabled=false-or-unavailable"
+            fi
+          else
+            echo "apparmor_status_tool=not-installed"
+          fi
+          grep -E '^(NoNewPrivs|Seccomp):' /proc/self/status 2>/dev/null || true
+          echo "sandbox_diagnostic_only=true"
+          echo "sandbox_policy=chromiumSandbox:true; no sandbox override; no sudo or policy changes"
 
       - name: Build Pages guest artifact locally
         run: pnpm build:pages
 
+      - name: Run browser-dependent probe tests
+        run: pnpm test:browser:probe
+
       - name: Run serial guest browser regression
         run: pnpm test:browser
-

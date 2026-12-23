@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { test } from 'node:test'
 import {
   assertSafeExecutablePath,
@@ -36,6 +38,33 @@ function statusFor(executablePath, extra = {}) {
   )
 }
 
+function dailyProfileCandidates() {
+  if (process.platform === 'win32') {
+    const localAppData = process.env.LOCALAPPDATA || 'C:\\Users\\Current\\AppData\\Local'
+    return [
+      `${localAppData}\\Google\\Chrome\\User Data\\PotentiallyMissing\\chrome.exe`,
+      `${localAppData}\\Microsoft\\Edge\\User Data\\PotentiallyMissing\\msedge.exe`,
+    ]
+  }
+  const home = process.env.HOME || homedir()
+  return [
+    join(home, '.config', 'google-chrome', 'PotentiallyMissing', 'chrome'),
+    join(home, '.config', 'microsoft-edge', 'PotentiallyMissing', 'msedge'),
+  ]
+}
+
+function dailyInstallationCandidates() {
+  if (process.platform === 'win32') {
+    return [
+      `${process.env.ProgramFiles || 'C:\\Program Files'}\\Google\\Chrome\\Application\\chrome.exe`,
+      `${process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'}\\Google\\Chrome\\Application\\chrome.exe`,
+      `${process.env.ProgramFiles || 'C:\\Program Files'}\\Microsoft\\Edge\\Application\\msedge.exe`,
+      `${process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'}\\Microsoft\\Edge\\Application\\msedge.exe`,
+    ]
+  }
+  return ['/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/usr/bin/chromium']
+}
+
 test('Windows browser automation is blocked by default', () => {
   const status = browserConfigurationStatus()
   if (process.platform === 'win32') {
@@ -62,28 +91,16 @@ test('browser launcher rejects live mode for ordinary tests', () => {
   assert.match(status.reason, /FOODDAY_LIVE/)
 })
 
-test('browser launcher rejects system Chrome and Edge installation paths', () => {
-  if (process.platform !== 'win32') return
-  const candidates = [
-    `${process.env.ProgramFiles || 'C:\\Program Files'}\\Google\\Chrome\\Application\\chrome.exe`,
-    `${process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'}\\Google\\Chrome\\Application\\chrome.exe`,
-    `${process.env.ProgramFiles || 'C:\\Program Files'}\\Microsoft\\Edge\\Application\\msedge.exe`,
-    `${process.env['ProgramFiles(x86)'] || 'C:\\Program Files (x86)'}\\Microsoft\\Edge\\Application\\msedge.exe`,
-  ]
-  for (const candidate of candidates) {
+test('browser launcher rejects platform-specific daily Chrome and Edge installation paths', () => {
+  for (const candidate of dailyInstallationCandidates()) {
     const status = statusFor(candidate)
     assert.equal(status.status, 'BLOCKED')
     assert.match(status.reason, /daily Chrome\/Edge installation/)
   }
 })
 
-test('browser launcher rejects daily Chrome and Edge profile paths', () => {
-  if (process.platform !== 'win32') return
-  const candidates = [
-    `${process.env.LOCALAPPDATA || 'C:\\Users\\Current'}\\Google\\Chrome\\User Data\\PotentiallyMissing\\chrome.exe`,
-    `${process.env.LOCALAPPDATA || 'C:\\Users\\Current'}\\Microsoft\\Edge\\User Data\\PotentiallyMissing\\msedge.exe`,
-  ]
-  for (const candidate of candidates) {
+test('browser launcher rejects platform-specific daily Chrome and Edge profile paths', () => {
+  for (const candidate of dailyProfileCandidates()) {
     const status = statusFor(candidate)
     assert.equal(status.status, 'BLOCKED')
     assert.match(status.reason, /daily Chrome\/Edge installation|daily browser profile/)
@@ -91,7 +108,7 @@ test('browser launcher rejects daily Chrome and Edge profile paths', () => {
 })
 
 test('browser launcher rejects a missing independent executable', () => {
-  const candidate = `${process.cwd()}\\missing-independent-browser.exe`
+  const candidate = join(process.cwd(), 'missing-independent-browser.exe')
   const status = statusFor(candidate)
   assert.equal(status.status, 'BLOCKED')
   assert.match(status.reason, /does not exist/)
@@ -101,14 +118,10 @@ test('browser launcher explicitly enables Chromium sandbox and never adds no-san
   const source = readFileSync(new URL('../tools/browser-launcher.mjs', import.meta.url), 'utf8')
   assert.match(source, /chromiumSandbox:\s*true/)
   assert.doesNotMatch(source, /--no-sandbox/)
-  assert.throws(
-    () =>
-      assertSafeExecutablePath(
-        `${process.env.LOCALAPPDATA || 'C:\\Users\\Current'}\\Microsoft\\Edge\\User Data\\Temp`,
-      ),
-    /daily Chrome\/Edge installation|daily browser profile/,
-  )
+  for (const candidate of dailyProfileCandidates()) {
+    assert.throws(
+      () => assertSafeExecutablePath(candidate),
+      /daily Chrome\/Edge installation|daily browser profile/,
+    )
+  }
 })
-
-
-
