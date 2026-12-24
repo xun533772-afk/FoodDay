@@ -65,15 +65,6 @@
 .shop-summary {
   padding: 6px 14px 10px;
 }
-.jump-dishes {
-  display: flex;
-  align-items: center;
-  color: var(--fd-green);
-  padding: 0;
-  background: transparent;
-  font-size: 14px;
-  min-height: 44px;
-}
 .progress-track {
   height: 6px;
   border-radius: 8px;

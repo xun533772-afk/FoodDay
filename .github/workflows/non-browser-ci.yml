@@ -1,0 +1,124 @@
+name: FoodDay non-browser checks
+on:
+  push:
+    branches: [test/v020-linux-ci]
+permissions:
+  contents: read
+concurrency:
+  group: foodday-non-browser-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  checks:
+    if: >-
+      github.repository == 'xun533772-afk/FoodDay' &&
+      github.event.repository.private == false &&
+      github.ref == 'refs/heads/test/v020-linux-ci' &&
+      github.event_name == 'push' && github.event.forced == false &&
+      github.event.deleted == false && github.event.created == false &&
+      github.event.before == '5eb727e816ccf39758af75316bc1aa90e4ef1a95' &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CI: 'true'
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+      npm_config_fetch_retries: '0'
+      pnpm_config_fetch_retries: '0'
+      FOODDAY_LIVE: '0'
+      FOODDAY_FIXTURE: '0'
+      FOODDAY_PAGES_SAFE: '1'
+      UNI_DISABLE_UPDATE_CHECK: '1'
+      VITE_SUPABASE_URL: ''
+      VITE_SUPABASE_PUBLISHABLE_KEY: ''
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - name: Require one authorized base and pinned toolchain inputs
+        run: |
+          test "$(git rev-list --parents -n 1 HEAD)" = "$GITHUB_SHA 5eb727e816ccf39758af75316bc1aa90e4ef1a95"
+          test "$(cat .node-version)" = '24.24.0'
+          grep -Fxq '  "packageManager": "pnpm@11.25.0",' package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          run_install: false
+          cache: false
+      - name: Check exact runtime versions
+        run: |
+          test "$(node --version)" = 'v24.24.0'
+          test "$(pnpm --version)" = '11.25.0'
+      - name: Install frozen dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts --fetch-retries=0
+      - name: Run lint
+        run: pnpm lint
+      - name: Run typecheck
+        run: pnpm typecheck
+      - name: Verify all 82 non-browser cases
+        run: |
+          node <<'NODE'
+          const {spawnSync}=require('node:child_process');
+          const sha=s=>require('node:crypto').createHash('sha256').update(s).digest('hex');
+          const cmd=require('./package.json').scripts.test;
+          if(sha(cmd)!=='a4904c05a4b069216fd51eea12b74d51a02291f40539977daba00ce3373cb475') throw Error('test list changed');
+          const files=cmd.split(' ').slice(2);
+          const r=spawnSync(process.execPath,['--test','--test-reporter=tap',...files],{encoding:'utf8',maxBuffer:8388608,timeout:600000});
+          const tap=(r.stdout||'').replace(/\r\n/g,'\n');
+          const names=[...tap.matchAll(/^ok \d+ - (.+)$/gm)].map(m=>m[1]).sort();
+          const failed=[...tap.matchAll(/^not ok (\d+) - /gm)].map(m=>m[1]);
+          console.log('passed names:',names.length,'failed indices:',failed.join(','));
+          if(r.error||r.signal||r.status!==0||failed.length) throw Error('test process failed');
+          for(const [k,n] of Object.entries({tests:82,pass:82,fail:0,cancelled:0,skipped:0,todo:0})){
+            const totals=tap.split('\n').filter(line=>line.startsWith(`# ${k} `));
+            if(totals.length!==1||totals[0]!==`# ${k} ${n}`) throw Error('unexpected total: '+k);
+            console.log(k,n);
+          }
+          if(!/^1\.\.82$/m.test(tap)||new Set(names).size!==82||names.length!==82||sha(JSON.stringify(names))!=='7c1f5bd62454f36dec1a64b53ce3e9298b186890176be46ccf98d8d242a5a2ff') throw Error('case inventory changed');
+          NODE
+      - name: Build Pages guest artifact locally
+        run: pnpm build:pages
+      - name: Inspect guest output without publishing
+        run: |
+          node <<'NODE'
+          const fs=require('node:fs'),root='dist/build/h5/',base='/FoodDay/';
+          const fail=reason=>{throw Error('guest check: '+reason)};
+          for(const p of ['dist','dist/build',root.slice(0,-1)]) if(!fs.lstatSync(p).isDirectory()) fail('unsafe directory');
+          const fixed=new Set(['.nojekyll','index.html','sw.js','manifest.webmanifest','icon-192.png','icon-512.png']);
+          const allowed=/^assets\/[A-Za-z0-9_.-]+\.(?:js|css)$/;
+          const names=[];let text='';
+          function visit(dir){
+            for(const f of fs.readdirSync(root+dir,{withFileTypes:true})){
+              const p=dir+f.name;
+              if(f.isDirectory()&&p==='assets'){visit('assets/');continue}
+              if(!f.isFile()||(!fixed.has(p)&&!allowed.test(p)))fail('unexpected entry');
+              const b=fs.readFileSync(root+p);
+              if((p==='.nojekyll')!==(b.length===0))fail('unexpected file size');
+              if(p.endsWith('.png')&&b.subarray(0,8).toString('hex')!=='89504e470d0a1a0a')fail('bad icon');
+              names.push(p);text+=b.toString('utf8')+'\n';
+            }
+          }
+          visit('');
+          if([...fixed].some(f=>!names.includes(f))||!['.css','.js'].every(e=>names.some(n=>allowed.test(n)&&n.endsWith(e))))fail('incomplete shell');
+          const read=p=>fs.readFileSync(root+p,'utf8'),manifest=JSON.parse(read('manifest.webmanifest'));
+          const shell=read('sw.js').split('\n')[0].match(/^const version='foodday-v020-pages-[a-f0-9]{16}', base="\/FoodDay\/", paths=(\[.*\]);$/);
+          if(!shell||manifest.scope!==base||manifest.start_url!==base||!read('index.html').includes('/FoodDay/sw.js'))fail('base or worker');
+          const wanted=names.filter(n=>!['.nojekyll','sw.js'].includes(n)).map(n=>base+n).sort();
+          if(JSON.stringify(JSON.parse(shell[1]).sort())!==JSON.stringify(wanted))fail('precache mismatch');
+          const paths=JSON.parse(shell[1]);
+          const worker=fs.readFileSync('tools/worker.js','utf8');
+          const digest=require('node:crypto').createHash('sha256').update(worker).update(JSON.stringify(paths));
+          for(const url of paths)digest.update(fs.readFileSync(root+url.slice(base.length)));
+          const version=digest.digest('hex').slice(0,16);
+          if(read('sw.js')!==`const version='foodday-v020-pages-${version}', base="${base}", paths=${JSON.stringify(paths)};\n${worker}`)fail('worker or digest');
+          const refs=[...read('index.html').matchAll(/(?:href|src)="([^"]*)"/g)].map(m=>m[1]);
+          if(!refs.includes(base+'manifest.webmanifest')||!['.css','.js'].every(ext=>refs.some(p=>p.endsWith(ext)))||refs.some(p=>!paths.includes(p)))fail('HTML references');
+          if(manifest.icons.length!==2||![192,512].every(n=>manifest.icons.some(i=>i.src===`${base}icon-${n}.png`&&i.sizes===`${n}x${n}`&&i.type==='image/png')))fail('icon references');
+          console.log('verified worker version:',version,'precache:',paths.length);
+          if(/https?:\/\/[\w-]+\.supabase\.(co|in)|sb_(?:publishable|secret)_[\w-]{16,}|eyJ[\w-]{15,}\.[\w-]{12,}\.[\w-]{12,}|BEGIN [A-Z ]*PRIVATE KEY|postgres(?:ql)?:\/\/|[a-z]:[\\/]+Users[\\/]|\/home\/runner\/work\/|\.env\.local|本地支持资料|迭代版本|foodday:fixture:profile|sourceMappingURL=|github_pat_[\w-]{20,}|gh[pousr]_[\w-]{20,}|[a-z]:[\\/]+Documents[\\/]|\/(?:home|Users)\/[^/\s]+\//i.test(text))fail('sensitive or fixture marker');
+          for(const k of ['游客体验版','移除这道菜','批量管理','确认移除','确认删除整份菜单'])if(!text.includes(k))fail('guest markers missing');
+          console.log('guest static checks passed; files:',names.length);
+          NODE

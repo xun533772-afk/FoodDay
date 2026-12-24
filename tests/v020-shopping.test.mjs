@@ -9,9 +9,16 @@ import {
   setOverride,
   applySettings,
   removeDish,
+  removeDishes,
   setPortion,
 } from '../src/domain/workspace.ts'
-import { shoppingRows, shoppingInputSignature, reconcileShopping, updateLine, extraItem } from '../src/domain/shopping.ts'
+import {
+  shoppingRows,
+  shoppingInputSignature,
+  reconcileShopping,
+  updateLine,
+  extraItem,
+} from '../src/domain/shopping.ts'
 import { recommendRecipes } from '../src/domain/recommendations.ts'
 const first = getRecipe('recipe-016'),
   second = getRecipe('recipe-032')
@@ -133,7 +140,10 @@ test('F 清单保留额外购买且清空前需确认契约', () => {
   assert.equal(shoppingRows(d).length, 1)
   assert.equal(reconcileShopping(d).shopping.extras.length, 1)
   const one = addDish(makeDraft(null, 1, 1), first)
-  const cleared = { ...one, shopping: { marks: [], extras: [], clearedSignature: shoppingInputSignature(one) } }
+  const cleared = {
+    ...one,
+    shopping: { marks: [], extras: [], clearedSignature: shoppingInputSignature(one) },
+  }
   assert.equal(shoppingRows(cleared).length, 0)
   assert.ok(shoppingRows(setPortion(cleared, first.id, 1.25)).length > 0)
 })
@@ -150,4 +160,79 @@ test('F 私人菜谱录入别名与公共快照合并，改动模板不回写，
   assert.equal(row(d, 'egg').checked, false)
   assert.equal(row(d, 'egg').quantity, 5)
   assert.throws(() => updateLine(d, row(d, 'egg'), { planned: -1 }))
+})
+
+test('OPT-001 一次移除两道，仅递增一次版本，保留其余快照、份量和覆盖', () => {
+  const third = getRecipe('recipe-001')
+  const d = addDish(
+    setOverride(setPortion(both(), first.id, 1.25), first.id, 'egg', { quantity: 2.5, unit: '个' }),
+    third,
+  )
+  const before = structuredClone(d)
+  const next = removeDishes(d, [third.id, second.id])
+  assert.deepEqual(next, { ...before, version: d.version + 1, items: [before.items[0]] })
+  assert.deepEqual(d, before)
+})
+test('OPT-001 空选择、重复或部分过期的选择不允许部分删除', () => {
+  const d = both(),
+    before = structuredClone(d)
+  for (const ids of [[], [first.id, first.id], [first.id, 'missing']]) {
+    assert.throws(() => removeDishes(d, ids))
+    assert.deepEqual(d, before)
+  }
+})
+test('OPT-001 全选移除与移除末菜均保留原菜单、手加项和有效核对状态', () => {
+  const extra = extraItem('测试纸袋', 1, '个')
+  let d = { ...both(), name: '原菜单', shopping: { extras: [extra], marks: [] } }
+  d = updateLine(d, row(d, extra.id), { planned: 3, checked: false })
+  d = updateLine(d, row(d, extra.id), { checked: true })
+  const next = reconcileShopping(removeDishes(d, [first.id, second.id]))
+  assert.deepEqual(next, { ...d, items: [], version: d.version + 1 })
+  assert.equal(shoppingRows(next).length, 1)
+  assert.equal(row(next, extra.id).planned, 3)
+  assert.equal(row(next, extra.id).checked, true)
+  assert.deepEqual(
+    reconcileShopping(removeDish(removeDish(d, first.id), second.id)).shopping,
+    next.shopping,
+  )
+})
+test('OPT-001 移除后合并、取整和模拟抵扣重算，重置变动行且不修改库存', () => {
+  const stock = { egg: { quantity: 1, unit: '个' } }
+  let d = both()
+  d = updateLine(d, row(d, 'egg'), { planned: 4 })
+  d = updateLine(d, row(d, 'egg'), { checked: true })
+  const next = reconcileShopping(removeDishes(d, [second.id]))
+  const egg = row(next, 'egg', stock)
+  assert.deepEqual([egg.quantity, egg.deducted, egg.gap, egg.suggested], [1.5, 1, 0.5, 1])
+  assert.deepEqual([egg.planned, egg.checked], [null, false])
+  assert.equal(row(next, 'tomato').quantity, 175)
+  assert.equal(row(next, 'egg').suggested, 2)
+  assert.deepEqual(stock, { egg: { quantity: 1, unit: '个' } })
+})
+test('OPT-001 C1 仅勾选或修改额外项不得恢复已清空的自动需求', () => {
+  const one = addDish(makeDraft(null, 1, 1), first)
+  const extra = extraItem('纸袋', 1, '个')
+  let d = {
+    ...one,
+    shopping: { extras: [extra], marks: [], clearedSignature: shoppingInputSignature(one) },
+  }
+  for (const patch of [{ checked: true }, { planned: 2 }, { checked: true }]) {
+    d = JSON.parse(JSON.stringify(reconcileShopping(updateLine(d, row(d, extra.id), patch))))
+    assert.deepEqual(
+      shoppingRows(d).map((r) => r.key),
+      [extra.id],
+    )
+  }
+})
+test('OPT-001 C2 加菜再移除或用量改回原值时不复活旧清空标记', () => {
+  const one = addDish(makeDraft(null, 1, 1), first)
+  const d = {
+    ...one,
+    shopping: { extras: [], marks: [], clearedSignature: shoppingInputSignature(one) },
+  }
+  assert.equal(shoppingRows(reconcileShopping({ ...d, name: '仅改名' })).length, 0)
+  const two = reconcileShopping(addDish(d, second))
+  assert.equal(row(reconcileShopping(removeDish(two, second.id)), 'egg').quantity, 1.5)
+  const big = reconcileShopping(setPortion(d, first.id, 1.25))
+  assert.equal(row(reconcileShopping(setPortion(big, first.id, 1)), 'egg').quantity, 1.5)
 })

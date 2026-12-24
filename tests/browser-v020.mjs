@@ -129,6 +129,7 @@ test('T06/08–11 收藏、份量、采购、菜单刷新和复制入口', async
   await p.getByText('1050 g', { exact: true }).first().waitFor()
   await nav(p, '采购')
   await p.locator('.remove').click()
+  await p.locator('.e-modal').getByText('确认移除', { exact: true }).click()
   await p.locator('.empty').waitFor()
 })
 test('T08 旧菜单重复 ID、未识别 ID 和本机偏好原样保留', async (t) => {
@@ -141,6 +142,7 @@ test('T08 旧菜单重复 ID、未识别 ID 和本机偏好原样保留', async 
   await p.locator('.menu-row').nth(1).waitFor()
   assert.equal(await p.locator('.menu-row').count(), 2)
   await p.locator('.remove').first().click()
+  await p.locator('.e-modal').getByText('确认移除', { exact: true }).click()
   await p.reload()
   await nav(p, '采购')
   await p.locator('.menu-row-name').waitFor()

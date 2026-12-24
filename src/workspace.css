@@ -315,3 +315,91 @@
     padding: 8px 10px;
   }
 }
+
+/* Keep dish changes separate from deleting the whole draft. */
+.menu-tools .manage-link,
+.batch-panel .batch-item.selected {
+  color: var(--fd-green-deep);
+  background: var(--fd-green-soft);
+  border-color: var(--fd-green);
+}
+.studio .menu-tools button,
+.studio .batch-actions button,
+.dish-heading .batch-start {
+  min-height: 44px;
+  font-weight: 600;
+}
+.dish-heading {
+  padding: 12px 0;
+}
+.dish-heading .section-title {
+  margin: 0;
+}
+.batch-panel {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.batch-item {
+  background: var(--fd-surface);
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 56px;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--fd-border-strong);
+  border-radius: 12px;
+  color: var(--fd-ink);
+  white-space: normal;
+  text-align: left;
+}
+.batch-box {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 6px;
+  border: 1px solid var(--fd-ink-soft);
+  color: white;
+  text-align: center;
+  line-height: 20px;
+}
+.batch-item.selected .batch-box {
+  background: var(--fd-green);
+}
+.batch-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.batch-actions {
+  justify-content: flex-end;
+}
+.batch-actions button[disabled] {
+  cursor: not-allowed;
+}
+.delete-zone {
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--fd-border);
+  display: flex;
+  justify-content: flex-end;
+}
+.delete-zone .delete-draft,
+.draft-dish .remove {
+  background: transparent;
+  color: #914d3e;
+  padding: 10px 6px;
+  font-size: 14px;
+  min-height: 44px;
+}
+.e-modal .primary.confirm-danger {
+  background: #934a3d;
+  color: white;
+}
+.e-modal .control-hint {
+  overflow-wrap: anywhere;
+}
+.override-edit .e-actions button {
+  flex: 1 1 74px;
+}

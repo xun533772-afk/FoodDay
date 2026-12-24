@@ -13,6 +13,7 @@ import {
   updateDraftOverride,
   updateDraftPortion,
   removeRecipeFromDraft,
+  removeRecipesFromDraft,
   type MenuDraft,
   type MenuDraftItem,
 } from './menu.ts'
@@ -213,6 +214,9 @@ export function addDish(d: Draft, r: Recipe, portion: PortionFactor = 1): Draft 
 }
 export function removeDish(d: Draft, id: string) {
   return removeRecipeFromDraft(d, id) as Draft
+}
+export function removeDishes(d: Draft, ids: readonly string[]) {
+  return removeRecipesFromDraft(d, ids) as Draft
 }
 export function setPortion(d: Draft, id: string, portion: PortionFactor) {
   return recalc(updateDraftPortion(d, id, portion), id)

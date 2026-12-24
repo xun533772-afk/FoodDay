@@ -16,6 +16,7 @@ import {
   initialSpace,
   addDish,
   removeDish,
+  removeDishes,
   setPortion,
   applySettings,
   makeDraft,
@@ -101,7 +102,7 @@ export const useRecipeStore = defineStore('recipes', () => {
   const dialog = shallowRef<{
     title: string
     body: string
-    actions: { label: string; run: () => void }[]
+    actions: { label: string; run: () => void; danger?: boolean }[]
   } | null>(null)
   function ask(title: string, body: string, actions: NonNullable<typeof dialog.value>['actions']) {
     dialog.value = { title, body, actions }
@@ -360,18 +361,71 @@ export const useRecipeStore = defineStore('recipes', () => {
     const { people, appetite } = defaults()
     return makeDraft(owner.value, people, appetite, '')
   }
-  function deleteDraft() {
-    const id = current.value.id
-    ask('删除菜单草稿？', `将删除「${current.value.name}」及其手动用量，其他菜单和菜谱不变。`, [
+  // Keep the dialog bound to the exact workspace snapshot the user reviewed.
+  function stillCurrent(draft: Draft, revision: number) {
+    if (
+      current.value === draft &&
+      space.value.revision === revision &&
+      owner.value === draft.ownerId
+    )
+      return true
+    notify('当前菜单已变化，请重新选择')
+    return false
+  }
+  function confirmRemove(ids: readonly string[], done: () => void) {
+    const draft = current.value,
+      revision = space.value.revision
+    const targets = [...ids]
+    const selected = new Set(targets)
+    const names = draft.items
+      .filter((dish) => selected.has(dish.recipeId))
+      .map((dish) => dish.snapshot.name)
+    if (!names.length || names.length !== targets.length)
+      return notify('所选菜品已变化，请重新选择')
+    const remaining = draft.items.length - names.length
+    const result = remaining
+      ? `剩余 ${remaining} 道，采购需求将重新计算。`
+      : '将保留空菜单和用餐设置。'
+    const title = names.length === 1 ? `移除「${names[0]}」？` : `移除选中的 ${names.length} 道菜？`
+    const list = names.length === 1 ? '这道菜' : `：${names.join('、')}`
+    ask(title, `从「${draft.name}」移除${list}。${result}额外购买项目保留。`, [
       {
-        label: '确认删除',
+        label: '确认移除',
+        danger: true,
         run: () => {
-          const drafts = space.value.drafts.filter((d) => d.id !== id)
-          if (!drafts.length) drafts.push({ ...blankDraft(), name: '今天的菜单' })
-          commit({ ...space.value, drafts, current: drafts[0].id }, '菜单已删除')
+          if (!stillCurrent(draft, revision)) return
+          const next = removeDishes(draft, targets)
+          if (
+            saveDraft(
+              next,
+              remaining ? `已移除 ${names.length} 道菜，清单已更新` : '已移除全部菜品，菜单已保留',
+            )
+          )
+            done()
         },
       },
     ])
+  }
+  function deleteDraft() {
+    const draft = current.value,
+      revision = space.value.revision
+    const id = draft.id
+    ask(
+      '删除整份菜单？',
+      `将删除「${draft.name}」中的全部 ${draft.items.length} 道菜、手动用量、采购计划、勾选及 ${draft.shopping?.extras?.length ?? 0} 个额外购买项目。其他菜单和菜谱库不受影响。此操作无法撤销。`,
+      [
+        {
+          label: '确认删除整份菜单',
+          danger: true,
+          run: () => {
+            if (!stillCurrent(draft, revision)) return
+            const drafts = space.value.drafts.filter((d) => d.id !== id)
+            if (!drafts.length) drafts.push({ ...blankDraft(), name: '今天的菜单' })
+            commit({ ...space.value, drafts, current: drafts[0].id }, '菜单已删除')
+          },
+        },
+      ],
+    )
   }
   function adjusted(d: Draft, settings: Partial<Settings>, done: (next: Draft) => void) {
     if (
@@ -492,6 +546,7 @@ export const useRecipeStore = defineStore('recipes', () => {
     createDraft,
     blankDraft,
     deleteDraft,
+    confirmRemove,
     adjusted,
     changeMenu,
     open,

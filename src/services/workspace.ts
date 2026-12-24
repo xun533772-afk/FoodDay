@@ -1,6 +1,6 @@
-import { initialSpace, restoreLegacy, validateSpace, type Space } from '../domain/workspace'
+import { initialSpace, restoreLegacy, validateSpace, type Space } from '../domain/workspace.ts'
 import type { AppetiteFactor } from '../domain/ingredients'
-import { getRecipe, getRecipeByLegacyId } from '../domain/recipes'
+import { getRecipe, getRecipeByLegacyId } from '../domain/recipes.ts'
 
 export interface WorkspaceRepository {
   load: (people: number, appetite: AppetiteFactor) => { data: Space; warning: string }

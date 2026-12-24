@@ -13,6 +13,7 @@ import {
   type Stock,
 } from '../domain/shopping'
 const book = useRecipeStore()
+const emit = defineEmits<{ editing: [active: boolean] }>()
 const hidden = ref(false),
   expanded = ref(''),
   add = ref(false),
@@ -148,16 +149,13 @@ function reload() {
   refresh.value++
   book.notify(result.value.error ?? '已按当前菜单重新生成，未变项目保留勾选')
 }
-function jump() {
-  uni.pageScrollTo({ selector: '#dish-management', duration: 200 })
-}
+watch(() => add.value || !!edit.value, (active) => emit('editing', active))
 </script>
 <template>
   <view class="shopping-list">
     <view class="shop-summary">
       <view class="e-row">
         <text class="strong">已核对 {{ checked }} / {{ result.rows.length }} 项</text>
-        <button type="button" class="jump-dishes" @click="jump">调整菜品 ↓</button>
       </view>
       <view class="progress-track">
         <view :style="{ width: `${(checked / (result.rows.length || 1)) * 100}%` }" />
@@ -240,6 +238,7 @@ function jump() {
       </view>
     </view>
     <view v-if="result.error" class="invalid">{{ result.error }}</view>
+    <view v-else-if="!result.rows.length" class="control-hint">清单已清空。调整菜品或用量后将重新计算。</view>
     <view v-else-if="!groups.length" class="control-hint">已全部核对，点「显示全部」查看。</view>
     <view class="shop-groups">
       <view v-for="group in groups" :key="group.label" class="shop-group">

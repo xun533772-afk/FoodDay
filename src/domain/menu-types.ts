@@ -62,11 +62,16 @@ export function addRecipeToDraft(
 }
 
 export function removeRecipeFromDraft(draft: MenuDraft, recipeId: string): MenuDraft {
-  return {
-    ...draft,
-    version: draft.version + 1,
-    items: draft.items.filter((item) => item.recipeId !== recipeId),
-  }
+  if (!draft.items.some((dish) => dish.recipeId === recipeId)) return draft
+  return removeRecipesFromDraft(draft, [recipeId])
+}
+
+export function removeRecipesFromDraft(draft: MenuDraft, ids: readonly string[]): MenuDraft {
+  const selected = new Set(ids)
+  const items = draft.items.filter((item) => !selected.has(item.recipeId))
+  if (!selected.size || selected.size !== ids.length || draft.items.length - items.length !== selected.size)
+    throw Error('所选菜品已变化，请重新选择')
+  return { ...draft, version: draft.version + 1, items }
 }
 
 export function updateDraftPeople(

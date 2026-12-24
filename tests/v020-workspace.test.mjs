@@ -8,6 +8,7 @@ import {
   dropTemplate,
   initialSpace,
   addDish,
+  removeDishes,
   applySettings,
   setOverride,
   validateSpace,
@@ -108,4 +109,41 @@ test('E 旧版不同人数的菜品迁移后保持用量', () => {
   ).drafts[0]
   assert.equal(d.items[1].amounts[1].cooking, 1.5)
   assert.equal(applySettings(d, { people: 4 }).items[1].amounts[1].cooking, 6)
+})
+
+test('OPT-001 模拟本机持久化：仅写一次，重读保留结果、独立菜单及旧页冲突保护', async (t) => {
+  const { localWorkspace } = await import('../src/services/workspace.ts')
+  const records = new Map()
+  let writes = 0
+  const prior = globalThis.uni
+  t.after(() => {
+    if (prior === undefined) delete globalThis.uni
+    else globalThis.uni = prior
+  })
+  globalThis.uni = {
+    getStorageSync: (k) => structuredClone(records.get(k)),
+    setStorageSync: (k, v) => {
+      writes++
+      records.set(k, structuredClone(v))
+    },
+  }
+  const repo = localWorkspace('A', true)
+  const other = initialSpace('A', 2, 1).drafts[0]
+  const d = addDish(addDish(base.drafts[0], original), publicRecipes[0])
+  const old = repo.save({ ...base, drafts: [d, other] })
+  const fresh = repo.load(2, 1).data
+  const saved = repo.save({
+    ...fresh,
+    drafts: [removeDishes(fresh.drafts[0], [original.id]), other],
+  })
+  assert.equal(saved.revision, old.revision + 1)
+  assert.throws(
+    () => repo.save({ ...old, drafts: [removeDishes(d, [publicRecipes[0].id]), other] }),
+    /其他窗口/,
+  )
+  assert.equal(writes, 2)
+  assert.deepEqual(repo.load(2, 1).data, saved)
+  assert.deepEqual(saved.drafts[1], other)
+  assert.equal(saved.drafts[0].items[0].recipeId, publicRecipes[0].id)
+  assert.equal(localWorkspace('B', true).load(2, 1).data.revision, 0)
 })

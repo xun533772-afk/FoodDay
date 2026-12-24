@@ -130,12 +130,16 @@ export function shoppingRows(d: Draft, stock?: Stock) {
 export type ShoppingRow = ReturnType<typeof shoppingRows>[number]
 export function reconcileShopping(d: Draft): Draft {
   if (!d.shopping) return d
-  const rows = shoppingRows(d)
+  // Only this exact menu may stay cleared. Once inputs change, never revive the old marker.
+  const shopping = { ...d.shopping }
+  if (shopping.clearedSignature && shopping.clearedSignature !== shoppingInputSignature(d))
+    delete shopping.clearedSignature
+  const rows = shoppingRows({ ...d, shopping })
   return {
     ...d,
     shopping: {
-      ...d.shopping,
-      marks: d.shopping.marks.filter((m) =>
+      ...shopping,
+      marks: shopping.marks.filter((m) =>
         rows.some((r) => r.key === m.key && r.signature === m.signature),
       ),
     },
@@ -156,5 +160,5 @@ export function updateLine(
   const next = { key, signature, checked, planned, ...patch }
   if (next.planned !== planned) next.checked = false
   if (next.checked || next.planned !== null) marks.push(next)
-  return { ...d, shopping: { marks, extras: d.shopping?.extras ?? [] } }
+  return { ...d, shopping: { ...d.shopping, marks, extras: d.shopping?.extras ?? [] } }
 }
