@@ -16,6 +16,12 @@ concurrency:
 jobs:
   browser-tests:
     name: Guest browser regression (Linux)
+    # One planned push only. Dispatch and re-runs must not acquire policy privileges.
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/test/v020-linux-ci' &&
+      github.repository == 'xun533772-afk/FoodDay' && github.event.repository.private == false &&
+      github.event.before == '9f16581b46dd70ec82d145857f01d0d5c6f66604' &&
+      github.run_attempt == '1' && !github.event.forced
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -25,6 +31,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
@@ -35,26 +43,9 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version-file: .node-version
-          cache: pnpm
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Install official Playwright Chromium
-        run: node node_modules/playwright-core/cli.js install chromium
-
-      - name: Configure runner-local browser
-        shell: bash
-        run: |
-          set -euo pipefail
-          browser_path="$(node --input-type=module -e "import { chromium } from 'playwright-core'; process.stdout.write(chromium.executablePath())")"
-          test -x "$browser_path"
-          case "$browser_path" in
-            "$HOME/.cache/ms-playwright/"*) ;;
-            *) echo "Unexpected browser path: $browser_path" >&2; exit 1 ;;
-          esac
-          echo "FOODDAY_BROWSER_EXECUTABLE=$browser_path" >> "$GITHUB_ENV"
-          echo "Playwright browser path is runner-local and isolated from user profiles."
 
       - name: Run lint
         run: pnpm lint
@@ -68,180 +59,9 @@ jobs:
       - name: Build Pages guest artifact locally
         run: pnpm build:pages
 
-
-      - name: Check Chromium sandbox prerequisites
+      - name: Install pinned Chromium and verify scoped sandbox, probes and serial regression
         shell: bash
-        run: |
-          set -u
-          echo "runner_os=${RUNNER_OS:-unknown}"
-          echo "runner_arch=${RUNNER_ARCH:-unknown}"
-          echo "runner_image=${ImageOS:-unknown}/${ImageVersion:-unknown}"
-          echo "kernel=$(uname -srvm)"
-          if [ -r /etc/os-release ]; then
-            . /etc/os-release
-            echo "linux_distribution=${PRETTY_NAME:-unknown}"
-          fi
-          echo "uid=$(id -u) gid=$(id -g)"
-          echo "node=$(node --version) pnpm=$(pnpm --version)"
-          browser_path="${FOODDAY_BROWSER_EXECUTABLE:-}"
-          if [ -n "$browser_path" ]; then
-            display_path="${browser_path/#$HOME/\$HOME}"
-            echo "chromium_executable=$display_path"
-            if [ -x "$browser_path" ]; then
-              stat -c 'chromium_mode=%a owner=%U group=%G' "$browser_path" 2>/dev/null || true
-            else
-              echo "chromium_executable_is_not_executable=true"
-            fi
-            sandbox_helper="$(find "$(dirname "$browser_path")" -maxdepth 2 -type f \( -name chrome-sandbox -o -name chrome_sandbox \) -print -quit 2>/dev/null || true)"
-            if [ -n "$sandbox_helper" ]; then
-              helper_display="${sandbox_helper/#$HOME/\$HOME}"
-              echo "chromium_suid_helper=$helper_display"
-              stat -c 'chromium_suid_helper_mode=%a owner=%U group=%G' "$sandbox_helper" 2>/dev/null || true
-            else
-              echo "chromium_suid_helper=not-found"
-            fi
-          else
-            echo "chromium_executable=not-configured"
-          fi
-          if [ -r /proc/sys/kernel/unprivileged_userns_clone ]; then
-            echo "kernel_unprivileged_userns_clone=$(cat /proc/sys/kernel/unprivileged_userns_clone)"
-          else
-            echo "kernel_unprivileged_userns_clone=unavailable"
-          fi
-          if [ -r /proc/sys/user/max_user_namespaces ]; then
-            echo "kernel_max_user_namespaces=$(cat /proc/sys/user/max_user_namespaces)"
-          else
-            echo "kernel_max_user_namespaces=unavailable"
-          fi
-          if [ -r /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
-            echo "apparmor_restrict_unprivileged_userns=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)"
-          else
-            echo "apparmor_restrict_unprivileged_userns=unavailable"
-          fi
-          if [ -r /sys/kernel/security/apparmor/profiles ]; then
-            echo "apparmor_profiles_count=$(wc -l < /sys/kernel/security/apparmor/profiles)"
-          else
-            echo "apparmor_profiles_count=unavailable"
-          fi
-          if command -v aa-status >/dev/null 2>&1; then
-            if aa-status --enabled >/dev/null 2>&1; then
-              echo "apparmor_enabled=true"
-            else
-              echo "apparmor_enabled=false-or-unavailable"
-            fi
-          else
-            echo "apparmor_status_tool=not-installed"
-          fi
-          grep -E '^(NoNewPrivs|Seccomp):' /proc/self/status 2>/dev/null || true
-          echo "sandbox_diagnostic_only=true"
-          echo "sandbox_policy=chromiumSandbox:true; no sandbox override; no sudo or policy changes"
-
-      - name: Prepare and load temporary Chromium AppArmor profile
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          profile_suffix="${GITHUB_RUN_ID:-0}-${GITHUB_RUN_ATTEMPT:-0}"
-          profile_name="foodday-playwright-chromium-${profile_suffix}"
-          profile_file="$RUNNER_TEMP/${profile_name}.profile"
-          browser_path="$(node --input-type=module -e "import { chromium } from 'playwright-core'; process.stdout.write(chromium.executablePath())")"
-          browser_path="$(realpath --canonicalize-existing "$browser_path")"
-          test -f "$browser_path" && test -x "$browser_path"
-          case "$browser_path" in
-            "$HOME/.cache/ms-playwright/"*) ;;
-            *) echo "Unexpected browser path: $browser_path" >&2; exit 1 ;;
-          esac
-          browser_sha256="$(sha256sum "$browser_path" | cut -d ' ' -f 1)"
-          escaped_path="$(printf '%s' "$browser_path" | sed -e 's/\\/\\\\/g' -e 's/ /\\ /g')"
-          cat > "$profile_file" <<EOF
-          abi <abi/4.0>,
-          include <tunables/global>
-
-          # Scoped only to the verified Playwright Chromium executable for this run.
-          # flags=(unconfined) avoids inheriting a broader profile; it does not disable AppArmor globally.
-          profile ${profile_name} $escaped_path flags=(unconfined) {
-            userns,
-          }
-          EOF
-          echo "profile_path=$profile_file"
-          echo "chromium_path=$browser_path"
-          echo "chromium_sha256=$browser_sha256"
-          command -v apparmor_parser >/dev/null
-          command -v aa-status >/dev/null
-          sudo -n true
-          if sudo -n aa-status --profiled | grep -Fq "$profile_name"; then
-            echo "AppArmor profile name already exists: $profile_name" >&2
-            exit 1
-          fi
-          sudo -n apparmor_parser -r "$profile_file"
-          sudo -n aa-status --profiled | grep -F "$profile_name"
-          echo "FOODDAY_APPARMOR_PROFILE=$profile_file" >> "$GITHUB_ENV"
-          echo "FOODDAY_APPARMOR_PROFILE_LOADED=1" >> "$GITHUB_ENV"
-
-      - name: Check user namespace capability after AppArmor profile load
-        shell: bash
-        run: |
-          set -Eeuo pipefail
-          unshare -Ur sh -c 'test "$(id -u)" = 0; echo "user_namespace_probe=PASS"'
-
-      - name: Run single Chromium sandbox probe
-        run: node tools/chromium-sandbox-probe.mjs
-
-      - name: Run browser-dependent probe tests
-        run: pnpm test:browser:probe
-
-      - name: Run serial guest browser regression
-        run: pnpm test:browser
-
-
-      - name: Verify browser and temporary profile cleanup
-        if: always()
-        shell: bash
-        run: |
-          set -u
-          residual=0
-          if command -v ps >/dev/null 2>&1 && [ -n "${FOODDAY_BROWSER_EXECUTABLE:-}" ]; then
-            while IFS= read -r line; do
-              if printf '%s' "$line" | grep -F 'foodday-' >/dev/null 2>&1; then
-                echo "residual_browser_process=$line"
-                residual=1
-              fi
-            done < <(ps -eo pid=,args= | grep -F "$FOODDAY_BROWSER_EXECUTABLE" | grep -v 'grep -F' || true)
-          fi
-          for root in /tmp/foodday-playwright-* /tmp/foodday-sandbox-probe-*; do
-            if [ -e "$root" ]; then
-              echo "residual_profile=$root"
-              residual=1
-            fi
-          done
-          if [ "$residual" -ne 0 ]; then
-            echo "Residual browser process or temporary profile detected; no broad kill will be attempted." >&2
-            exit 1
-          fi
-          echo "browser_and_profile_cleanup_check=PASS"
-
-      - name: Remove temporary Chromium AppArmor profile
-        if: always()
-        shell: bash
-        run: |
-          set -u
-          cleanup_status=0
-          profile_file="${FOODDAY_APPARMOR_PROFILE:-}"
-          if [ -z "$profile_file" ]; then
-            profile_suffix="${GITHUB_RUN_ID:-0}-${GITHUB_RUN_ATTEMPT:-0}"
-            profile_file="$RUNNER_TEMP/foodday-playwright-chromium-${profile_suffix}.profile"
-          fi
-          if [ -f "$profile_file" ]; then
-            if sudo -n apparmor_parser -R "$profile_file"; then
-              echo "temporary_apparmor_profile_unload=PASS"
-            else
-              echo "AppArmor profile unload failed; cleanup is not verified." >&2
-              cleanup_status=1
-            fi
-            rm -f "$profile_file"
-          else
-            echo "temporary_apparmor_profile_unload=NOT_LOADED"
-          fi
-          if [ "$cleanup_status" -ne 0 ]; then
-            exit "$cleanup_status"
-          fi
-          echo "temporary_apparmor_profile_cleanup=completed"
+        env:
+          FOODDAY_RUNNER_KIND: ${{ runner.environment }}
+          PLAYWRIGHT_BROWSERS_PATH: /home/runner/foodday-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: exec node tools/ci-apparmor.mjs

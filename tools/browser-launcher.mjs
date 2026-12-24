@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, normalize, relative, resolve } from 'node:path'
 import { chromium } from 'playwright-core'
+import { verifyLaunch } from './ci-chromium.mjs'
 
 const dailyBrowserRoots = [
   join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome'),
@@ -125,7 +126,8 @@ export function browserConfigurationStatus() {
   if (process.platform === 'win32')
     return {
       status: 'BLOCKED',
-      reason: 'Windows browser automation is disabled by policy; use GitHub Actions Linux for browser tests.',
+      reason:
+        'Windows browser automation is disabled by policy; use GitHub Actions Linux for browser tests.',
     }
   return readBrowserConfigurationStatus()
 }
@@ -134,12 +136,22 @@ export function browserConfigurationStatus() {
 export function browserConfigurationStatusForStaticCheck() {
   return readBrowserConfigurationStatus()
 }
+export function isLocalRequest(address) {
+  const url = new URL(address)
+  return (
+    url.protocol === 'http:' &&
+    !url.username &&
+    !url.password &&
+    ['localhost', '127.0.0.1'].includes(url.hostname)
+  )
+}
 export async function launchIsolatedBrowser({ purpose = 'browser-test' } = {}) {
   const configuration = browserConfigurationStatus()
   if (configuration.status !== 'READY')
     throw new Error(`${configuration.status}: ${configuration.reason}`)
 
   const executablePath = configuredExecutable()
+  await verifyLaunch(executablePath)
   const runId = randomUUID()
   const profileRoot = await mkdtemp(join(tmpdir(), 'foodday-playwright-'))
   if (dailyProfileRoots.some((root) => isWithin(profileRoot, root))) {
@@ -155,13 +167,21 @@ export async function launchIsolatedBrowser({ purpose = 'browser-test' } = {}) {
   )
 
   let context
+  let denied = 0
   try {
     context = await chromium.launchPersistentContext(profileRoot, {
       executablePath,
       headless: true,
+      timeout: 20000,
+      locale: 'en-US',
+      env: { HOME: process.env.HOME, TMPDIR: tmpdir(), PATH: '/usr/bin:/bin', LANG: 'C.UTF-8' },
       chromiumSandbox: true,
       args: [
         '--disable-sync',
+        '--lang=en-US',
+        '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1',
+        '--proxy-server=http://127.0.0.1:1',
+        '--proxy-bypass-list=localhost;127.0.0.1',
         '--disable-extensions',
         '--disable-background-networking',
         '--disable-component-update',
@@ -170,8 +190,21 @@ export async function launchIsolatedBrowser({ purpose = 'browser-test' } = {}) {
         '--no-default-browser-check',
       ],
     })
+    console.log(`[FoodDay browser] run=${runId} launch=PASS`)
+    // Page fixtures handle synthetic requests before this context-level deny rule.
+    await context.route(/^https?:/, (route) => {
+      if (isLocalRequest(route.request().url())) return route.continue()
+      denied++
+      return route.abort('blockedbyclient')
+    })
   } catch (error) {
-    await rm(profileRoot, { recursive: true, force: true })
+    console.error(`[FoodDay browser] run=${runId} launch_or_setup=FAIL`)
+    try {
+      await context?.close()
+    } finally {
+      await rm(profileRoot, { recursive: true, force: true })
+      console.log(`[FoodDay browser] run=${runId} temporary_directory_removed=true`)
+    }
     throw error
   }
 
@@ -186,9 +219,13 @@ export async function launchIsolatedBrowser({ purpose = 'browser-test' } = {}) {
       closed = true
       try {
         await context.close()
+        console.log(
+          `[FoodDay browser] run=${runId} close=PASS unexpected_external_requests=${denied}`,
+        )
+        if (denied) throw Error('Unexpected external request blocked')
       } finally {
         await rm(profileRoot, { recursive: true, force: true })
-        console.log(`[FoodDay browser] run=${runId} closed profile=${redactPath(profileRoot)}`)
+        console.log(`[FoodDay browser] run=${runId} temporary_directory_removed=true`)
       }
     },
   }
@@ -207,5 +244,3 @@ export function assertSafeTemporaryPath(path) {
 }
 
 export { redactPath }
-
-

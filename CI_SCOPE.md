@@ -1,8 +1,3 @@
-# FoodDay S2.5.1 Linux CI upload candidate
+# FoodDay Linux guest CI candidate (not a release)
 
-This directory is a temporary, non-release upload candidate for the manual GitHub Actions Linux guest browser test only.
-
-- No real credentials, database backups, private logs, browser binaries, browser profiles, node_modules, or release snapshots are included.
-- The workflow is manual-only and does not deploy GitHub Pages.
-- The first GitHub Actions run requires separate user approval.
-- This directory is not the V0.2.0 release directory.
+This candidate must not be pushed without separate approval. One authorized push to test/v020-linux-ci from the reviewed base can run the hosted Linux job. Manual dispatch and re-runs cannot enter the privileged job. No Pages publication, live credentials, private reports or data backups belong here. Windows browser automation is blocked.
