@@ -1,3 +1,4 @@
+# FE-G-CI-R frozen candidate; do not commit until separately approved.
 name: FoodDay guest H5 single build v020
 on:
   push:
@@ -14,12 +15,13 @@ jobs:
       github.repository == 'xun533772-afk/FoodDay' &&
       github.event.repository.private == false && github.event.repository.fork == false &&
       github.event.repository.default_branch == 'main' &&
-      github.actor == github.repository_owner && github.triggering_actor == github.actor &&
+      github.actor == github.repository_owner && github.actor == 'xun533772-afk' &&
+      github.triggering_actor == github.actor &&
       github.event_name == 'push' && github.ref == 'refs/heads/test/v020-h5-build' &&
       github.event.created == false && github.event.deleted == false && github.event.forced == false &&
       github.event.head_commit.id == github.sha && github.event.after == github.sha &&
-      github.run_number == '1' && github.run_attempt == '1' &&
-      startsWith(github.event.head_commit.message, format('FEG1 {0}', github.event.before))
+      github.run_number == '2' && github.run_attempt == '1' &&
+      github.event.before == '1194eef096483b2b5a34e5057f43480b0f147729'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -33,12 +35,37 @@ jobs:
       pnpm_config_registry: 'https://registry.npmjs.org/'
       UNI_DISABLE_UPDATE_CHECK: '1'
     steps:
+      - name: Preflight approved recovery event before checkout
+        run: |
+          set -euo pipefail
+          python3 -I -S - <<'PY'
+          import json,os,re
+          def require(label,ok):
+              print(label+': '+('PASS' if ok else 'FAIL'))
+              if not ok: raise SystemExit('Recovery preflight rejected; stop')
+          b1='2c9f160d13311dfaf13d53145440d53084ffe8b3'
+          b2='1194eef096483b2b5a34e5057f43480b0f147729'
+          require('Frozen full predecessor SHAs',all(re.fullmatch(r'[a-f0-9]{40}',s) for s in (b1,b2)) and b1.startswith('2c9f160') and b2.startswith('1194eef') and b1!=b2)
+          with open(os.environ['GITHUB_EVENT_PATH'],encoding='utf-8') as f: event=json.load(f)
+          repo=event['repository']
+          head=os.environ['GITHUB_SHA']
+          require('Repository, branch, actor, one new attempt',
+              repo['full_name']=='xun533772-afk/FoodDay' and repo['private'] is False and repo['fork'] is False and repo['default_branch']=='main' and
+              os.environ['GITHUB_REPOSITORY']=='xun533772-afk/FoodDay' and os.environ['GITHUB_ACTOR']=='xun533772-afk' and
+              os.environ['GITHUB_TRIGGERING_ACTOR']=='xun533772-afk' and os.environ['GITHUB_EVENT_NAME']=='push' and
+              os.environ['GITHUB_REF']=='refs/heads/test/v020-h5-build' and os.environ['GITHUB_RUN_NUMBER']=='2' and os.environ['GITHUB_RUN_ATTEMPT']=='1')
+          require('Normal push and exact predecessor',event['created'] is False and event['deleted'] is False and event['forced'] is False and
+              event['before']==b2 and event['after']==head and event['head_commit']['id']==head and re.fullmatch(r'[a-f0-9]{40}',head) and head!=b2)
+          require('Exactly one introduced commit',len(event['commits'])==1 and event['commits'][0]['id']==head)
+          message=event['head_commit']['message'].rstrip('\n')
+          require('Commit title and digest format',re.fullmatch(r'FEGR1 '+b2+r'\n\n[a-f0-9]{64}',message))
+          PY
       - name: Read the exact event revision without persisted credentials
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ github.sha }}
           path: source
-          fetch-depth: 3
+          fetch-depth: 5
           persist-credentials: false
           submodules: false
           lfs: false
@@ -46,41 +73,49 @@ jobs:
           sparse-checkout: |
             /foodday-guest/
             /.github/workflows/foodday-guest-h5-once.yml
-      - name: Require two exact additions and stage only approved blobs
-        env:
-          INPUT_SHA: ${{ github.event.before }}
+      - name: Verify frozen history, exact diffs and approved input blobs
         run: |
           set -euo pipefail
           python3 -I -S - <<'PY'
           from pathlib import Path
           import hashlib, json, os, re, subprocess
-          def require(ok):
+          def require(label,ok):
+              print(label+': '+('PASS' if ok else 'FAIL'))
               if not ok: raise SystemExit('Input or approval mismatch; stop')
           def git(*args):
               return subprocess.check_output(['git','-C','source',*args])
           def digest(data): return hashlib.sha256(data).hexdigest()
           def parent(sha):
               row=git('rev-list','--parents','-1',sha).decode().split()
-              require(len(row)==2 and row[0]==sha)
+              require('Single parent',len(row)==2 and row[0]==sha)
               return row[1]
-          def additions(a,b):
+          def changes(a,b):
               raw=git('diff-tree','-r','--no-renames','--no-commit-id','--name-status','-z',a,b).split(b'\0')
-              require(raw[-1]==b'' and len(raw)%2==1 and all(s==b'A' for s in raw[:-1:2]))
-              return [s.decode('ascii') for s in raw[1::2]]
+              require('Valid diff records',raw[-1]==b'' and len(raw)%2==1)
+              return [(s.decode('ascii'),p.decode('ascii')) for s,p in zip(raw[:-1:2],raw[1::2])]
           head=os.environ['GITHUB_SHA']
-          prev=os.environ['INPUT_SHA']
+          base='16c3bcb9c059e8d6299dbaf49a7a519e6a688555'
+          inputs='7b1fb7184e09ffac3ef49c0dc324e9af2ceeb4a7'
+          b1='2c9f160d13311dfaf13d53145440d53084ffe8b3'
+          b2='1194eef096483b2b5a34e5057f43480b0f147729'
           wf='.github/workflows/foodday-guest-h5-once.yml'
-          require(all(re.fullmatch('[a-f0-9]{40}',s) for s in (head,prev)))
-          require(git('rev-parse','HEAD').decode().strip()==head and parent(head)==prev)
-          base=parent(prev)
-          require(additions(prev,head)==[wf])
-          require(not git('ls-tree',base,'--','foodday-guest',wf))
-          def blob(path):
-              info=git('ls-tree','-z',head,'--',path)
-              require(info.startswith(b'100644 blob ') and info.endswith(b'\t'+path.encode()+b'\0') and info.count(b'\0')==1)
-              return git('cat-file','blob',head+':'+path)
+          stray='foodday-guest-h5-once.yml'
+          original='45172e36473bb7a04dc26fc7db909b13fdde7d0a4ae916b50aacefe22642bb09'
+          require('All five full SHAs',all(re.fullmatch(r'[a-f0-9]{40}',s) for s in (head,base,inputs,b1,b2)) and len({head,base,inputs,b1,b2})==5 and b1.startswith('2c9f160') and b2.startswith('1194eef'))
+          require('Exact checkout and four historical links',git('rev-parse','HEAD').decode().strip()==head and parent(head)==b2 and parent(b2)==b1 and parent(b1)==inputs and parent(inputs)==base)
+          require('Only R modifies the correct workflow',changes(b2,head)==[('M',wf)])
+          require('Only B2 added the correct workflow',changes(b1,b2)==[('A',wf)])
+          require('Only B1 added the stray root file',changes(inputs,b1)==[('A',stray)])
+          require('No inputs or either workflow at main baseline',not git('ls-tree',base,'--','foodday-guest',wf,stray))
+          def blob(sha,path):
+              info=git('ls-tree','-z',sha,'--',path)
+              if not (info.startswith(b'100644 blob ') and info.endswith(b'\t'+path.encode()+b'\0') and info.count(b'\0')==1):
+                  raise SystemExit('Non-regular or missing approved file; stop')
+              return git('cat-file','blob',sha+':'+path)
+          require('Original B1 and B2 bytes and mode preserved',
+              digest(blob(b1,stray))==original and digest(blob(b2,wf))==original and digest(blob(head,stray))==original)
           message=git('log','-1','--format=%B',head).decode().rstrip('\n')
-          require(message=='FEG1 '+prev+'\n\n'+digest(blob(wf)))
+          require('Recovery commit binds exact workflow bytes',message=='FEGR1 '+b2+'\n\n'+digest(blob(head,wf)))
           expected='''
           1c77c1330707229548289e1dbac572200377d83a27934b57facf9ee5134e04e3  646  foodday-guest/index.html
           269e84445c3060c9ed1379908a6baa5b8e2e17272455670460d921ae795789c2  664  foodday-guest/package.json
@@ -181,21 +216,27 @@ jobs:
           '''.strip().splitlines()
           rows=[x.split('  ') for x in expected]
           names=[p for h,n,p in rows]
-          require(len(set(names))==len(names)==96 and sorted(additions(base,prev))==names)
+          require('A exact 96 additions',len(set(names))==len(names)==96 and sorted(changes(base,inputs))==[('A',p) for p in names] and sum(int(n) for h,n,p in rows)==440060)
           tree=git('ls-tree','-r','-z','--name-only',head,'--','foodday-guest').decode().split('\0')[:-1]
-          require(sorted(tree)==names)
+          require('Exact guest tree',sorted(tree)==names)
+          verified=[]
+          for h,n,p in rows:
+              if not (p=='foodday-guest/vite.config.ts' or re.fullmatch(r'foodday-guest/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.[a-z]+',p)):
+                  raise SystemExit('Invalid path in approved manifest; stop')
+              b=blob(head,p)
+              if len(b)!=int(n) or digest(b)!=h or blob(inputs,p)!=b:
+                  raise SystemExit('Approved input bytes differ; stop')
+              verified.append((p,b))
+          require('All 96 modes, lengths and SHA-256',len(verified)==96)
           dest=Path(os.environ['RUNNER_TEMP'])/'foodday-guest'
           dest.mkdir()
-          for h,n,p in rows:
-              require(p=='foodday-guest/vite.config.ts' or re.fullmatch(r'foodday-guest/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.[a-z]+',p))
-              b=blob(p)
-              require(len(b)==int(n) and digest(b)==h)
+          for p,b in verified:
               f=dest/p.split('/',1)[1]
               f.parent.mkdir(parents=True,exist_ok=True)
               with f.open('xb') as stream: stream.write(b)
           pkg=json.loads((dest/'package.json').read_bytes())
-          require(pkg['packageManager']=='pnpm@11.25.0' and pkg['scripts']=={})
-          print('Inputs verified: 96; base, inputs, workflow:',base,prev,head)
+          require('Approved package manager and no scripts',pkg['packageManager']=='pnpm@11.25.0' and pkg['scripts']=={})
+          print('Recovery inputs verified: 96; baseline, A, B1, B2, R:',base,inputs,b1,b2,head)
           PY
       - name: Use the approved Node runtime
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
