@@ -1,0 +1,299 @@
+name: FoodDay guest H5 single build v020
+on:
+  push:
+    branches: ['test/v020-h5-build']
+    paths: ['.github/workflows/foodday-guest-h5-once.yml']
+permissions:
+  contents: read
+concurrency:
+  group: foodday-guest-h5-v020-once
+  cancel-in-progress: false
+jobs:
+  guest:
+    if: >-
+      github.repository == 'xun533772-afk/FoodDay' &&
+      github.event.repository.private == false && github.event.repository.fork == false &&
+      github.event.repository.default_branch == 'main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.actor &&
+      github.event_name == 'push' && github.ref == 'refs/heads/test/v020-h5-build' &&
+      github.event.created == false && github.event.deleted == false && github.event.forced == false &&
+      github.event.head_commit.id == github.sha && github.event.after == github.sha &&
+      github.run_number == '1' && github.run_attempt == '1' &&
+      startsWith(github.event.head_commit.message, format('FEG1 {0}', github.event.before))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: 'true'
+      npm_config_fetch_retries: '0'
+      pnpm_config_fetch_retries: '0'
+      npm_config_registry: 'https://registry.npmjs.org/'
+      pnpm_config_registry: 'https://registry.npmjs.org/'
+      UNI_DISABLE_UPDATE_CHECK: '1'
+    steps:
+      - name: Read the exact event revision without persisted credentials
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: source
+          fetch-depth: 3
+          persist-credentials: false
+          submodules: false
+          lfs: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /foodday-guest/
+            /.github/workflows/foodday-guest-h5-once.yml
+      - name: Require two exact additions and stage only approved blobs
+        env:
+          INPUT_SHA: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          python3 -I -S - <<'PY'
+          from pathlib import Path
+          import hashlib, json, os, re, subprocess
+          def require(ok):
+              if not ok: raise SystemExit('Input or approval mismatch; stop')
+          def git(*args):
+              return subprocess.check_output(['git','-C','source',*args])
+          def digest(data): return hashlib.sha256(data).hexdigest()
+          def parent(sha):
+              row=git('rev-list','--parents','-1',sha).decode().split()
+              require(len(row)==2 and row[0]==sha)
+              return row[1]
+          def additions(a,b):
+              raw=git('diff-tree','-r','--no-renames','--no-commit-id','--name-status','-z',a,b).split(b'\0')
+              require(raw[-1]==b'' and len(raw)%2==1 and all(s==b'A' for s in raw[:-1:2]))
+              return [s.decode('ascii') for s in raw[1::2]]
+          head=os.environ['GITHUB_SHA']
+          prev=os.environ['INPUT_SHA']
+          wf='.github/workflows/foodday-guest-h5-once.yml'
+          require(all(re.fullmatch('[a-f0-9]{40}',s) for s in (head,prev)))
+          require(git('rev-parse','HEAD').decode().strip()==head and parent(head)==prev)
+          base=parent(prev)
+          require(additions(prev,head)==[wf])
+          require(not git('ls-tree',base,'--','foodday-guest',wf))
+          def blob(path):
+              info=git('ls-tree','-z',head,'--',path)
+              require(info.startswith(b'100644 blob ') and info.endswith(b'\t'+path.encode()+b'\0') and info.count(b'\0')==1)
+              return git('cat-file','blob',head+':'+path)
+          message=git('log','-1','--format=%B',head).decode().rstrip('\n')
+          require(message=='FEG1 '+prev+'\n\n'+digest(blob(wf)))
+          expected='''
+          1c77c1330707229548289e1dbac572200377d83a27934b57facf9ee5134e04e3  646  foodday-guest/index.html
+          269e84445c3060c9ed1379908a6baa5b8e2e17272455670460d921ae795789c2  664  foodday-guest/package.json
+          b614b4a4407dbb3b62f25ea79cd0db0421b9c86dc5dbff2d7c7807db8172daa2  181595  foodday-guest/pnpm-lock.yaml
+          0b6bcdd669e5a4a793b06c4de6376900634b3baaba98c7f8641badccb7b47ece  572  foodday-guest/pnpm-workspace.yaml
+          9e123d188d3de409472fcf5e7527a89dfce07a42bd02735a983bf7809cb30491  65  foodday-guest/src/App.vue
+          ccc209357c31e216636c5a42a01a3934f16b9d49ae15109f7990029b879f8440  980  foodday-guest/src/assets/recipes/recipe-001.svg
+          31fe18ef59bd5ada1f02626faf3225bf7887e3b987a1ed5cbb87f15ac7c9cb8a  980  foodday-guest/src/assets/recipes/recipe-002.svg
+          1607427a1f7e847660efe2b544705e94db3c62cb91d232e63946fb2f79674c67  976  foodday-guest/src/assets/recipes/recipe-003.svg
+          095cdaaf7a7a71c74710acee7095dbbb12288bf03f0ea3b7ba433277444e9071  982  foodday-guest/src/assets/recipes/recipe-004.svg
+          93a432d3eaf1460fc69948a04e7d1d2f9661dd982ebffc59b09fed8ae0fe6797  982  foodday-guest/src/assets/recipes/recipe-005.svg
+          558208e9ee28d5abd2914825ad68396b965d8b60184a3d882e51dcf62367fb7d  982  foodday-guest/src/assets/recipes/recipe-006.svg
+          e562fc8bc858aa830a9a8ffc2731622ae780d06d3581f1da493db35d45efbec1  988  foodday-guest/src/assets/recipes/recipe-007.svg
+          7d06adfcc28607dcd479ef765e400d47ef9ca3bea08ac923718bfc3aac892e1e  982  foodday-guest/src/assets/recipes/recipe-008.svg
+          3716b0810fc7e4670e19384ffb2bb18609a9ec7ff969939699923e764834135f  982  foodday-guest/src/assets/recipes/recipe-009.svg
+          e47df8d6969a297f02f099a639a6441be61de587614190891b9eacf79e4476d1  980  foodday-guest/src/assets/recipes/recipe-010.svg
+          8dd0befefc8a5a133ece94cc51fbc6fb1f8596522965a260aed900cb5d706bd1  980  foodday-guest/src/assets/recipes/recipe-011.svg
+          5a40ea10dcad0a74216b14c14083dd28f27ab72885bdce9693c5b55bc424f65b  980  foodday-guest/src/assets/recipes/recipe-012.svg
+          48888319bc4e23b31354edab8393a0fe67557e7a95826b20e541e97147c2b7ea  982  foodday-guest/src/assets/recipes/recipe-013.svg
+          4ce1c23c45cc6774d31c39ad81cd4861c75ea3c0b8d6e547cb0356e36fab462b  982  foodday-guest/src/assets/recipes/recipe-014.svg
+          ae2ee6fb31229668b9f03ea27dec0258911544b3e0f977bb33cd9e1d38f0be04  982  foodday-guest/src/assets/recipes/recipe-015.svg
+          0666156f61bfeaa6d5632f8b7110b5030c99810be8cd11c348e290a695bbf4a7  982  foodday-guest/src/assets/recipes/recipe-016.svg
+          c85d5822742f48d5c72ec009187288314efb2a81c7006cb486af624a7a4b3c01  988  foodday-guest/src/assets/recipes/recipe-017.svg
+          fde7136c4a099f32dc35b9396b9ac925429cacd39e6e4b026fba982a0035210d  988  foodday-guest/src/assets/recipes/recipe-018.svg
+          4e6f66ade51cc0e13acf01a6a54e6d920ab877c78f8c50a87f97ff3d52c03b9b  982  foodday-guest/src/assets/recipes/recipe-019.svg
+          77ee0db9bb1eb6979ab7b87caf14df43182677152c2f570fe1e79905745356e3  980  foodday-guest/src/assets/recipes/recipe-020.svg
+          b7ce216e4904e587424ebf689ba000835458a36e840c181efd4f4c75684ab7a0  986  foodday-guest/src/assets/recipes/recipe-021.svg
+          cc11b0c48ebe9ea75ffb630bfa0113bc478b168c6c519ac6dc198126bbc969f5  974  foodday-guest/src/assets/recipes/recipe-022.svg
+          51eb71d97da7419429f5a65cebd93dd4638aecc8f61b02edd2ede3d32c4c695f  982  foodday-guest/src/assets/recipes/recipe-023.svg
+          17a0792aee365753853ae3c7531761efa54d73a946173f1b02ea285e141318ea  982  foodday-guest/src/assets/recipes/recipe-024.svg
+          07a84c7de085f7c00ed70805d32c253b3e13b910608e850f1b4b8b2fee8c2dae  982  foodday-guest/src/assets/recipes/recipe-025.svg
+          082187d789a1ed701da178e59307d4ea43f67770fdb951d05cc8916b5a1c3045  988  foodday-guest/src/assets/recipes/recipe-026.svg
+          3dbe0934eb1eb38ebdf53930c6eb196f754d539dca88985fe5f617b90913ed94  982  foodday-guest/src/assets/recipes/recipe-027.svg
+          2d1d84ea3d4b585dbe64bdb258b8e870e7f199e5137fc910cfbc89c059709cd8  982  foodday-guest/src/assets/recipes/recipe-028.svg
+          d5d158bd4af51671cd1d7fe8d60c771468df40a29ebb92a0d095100f223fb3f9  982  foodday-guest/src/assets/recipes/recipe-029.svg
+          0aad0cb2266062f370eccc9ac01c32b669d4c4f1349ff57b0518b5d351321b99  986  foodday-guest/src/assets/recipes/recipe-030.svg
+          43176d36fcd9ba54c76b969cf6b0ebd39a1631ba607df68613fb65511f9cc113  986  foodday-guest/src/assets/recipes/recipe-031.svg
+          bf59fd65715a4851a1743423da0d620e824777eda5f5411e47c78d8c79b1be5c  982  foodday-guest/src/assets/recipes/recipe-032.svg
+          ac513794e8f648c504895f53b7f6008b039fb534ccd1a57910133f2513bd9ead  988  foodday-guest/src/assets/recipes/recipe-033.svg
+          7b3de2f6a57664d91e3d206e6e84add1a6dffd1801046d038ab2a64c2904d597  988  foodday-guest/src/assets/recipes/recipe-034.svg
+          b5f9061f944f9ac43a56b7981e033a3ca6b257e5d772cec2e45c82bfb73004b3  976  foodday-guest/src/assets/recipes/recipe-035.svg
+          0f28cb1ad2a4cbfeda31fc0819236b54193dc3f1401bb06629ea064d7aaf9460  982  foodday-guest/src/assets/recipes/recipe-036.svg
+          87eb18a7b8a65871eaa78c478bfbe50401cc68ccc4a01942099d8148fb7b2f64  988  foodday-guest/src/assets/recipes/recipe-037.svg
+          25956c0b5b7a2c0098dd7c75c6f039f90f1f79da61102b394e3db82a9db1c2e3  982  foodday-guest/src/assets/recipes/recipe-038.svg
+          8dc26b2e9041f82a814326ca749764ae0868d1a06a835c77761e66384d0a5459  972  foodday-guest/src/assets/recipes/recipe-039.svg
+          ac22ee51e94e2f4590e069704c7afecf81cd6ec28d858108491ef1e1dbf47d1b  986  foodday-guest/src/assets/recipes/recipe-040.svg
+          86dfe7654cf11a89838403457025673971b3b82675e12b9ddd3458b447d8befb  980  foodday-guest/src/assets/recipes/recipe-041.svg
+          956981e3c38cc329367c940ac15e26e81bc76cdba980e1b341d605bcd05af8bb  982  foodday-guest/src/assets/recipes/recipe-042.svg
+          f182041e7340a9f4a69823c09d71ae29278d71d155e74b196dce52547d6ecaaf  988  foodday-guest/src/assets/recipes/recipe-043.svg
+          231fc91238bd6acd2b1414143432709da989cfe5fae278d1e53eaa0c11e8be0f  982  foodday-guest/src/assets/recipes/recipe-044.svg
+          4c73a09b501d9851cb4af242d4bcfa3315f4757e7c4a26a040f8a0ad0cea3ba5  1000  foodday-guest/src/assets/recipes/recipe-045.svg
+          7abca13a4cc93b7cb2cd04977c5d8cbf7269fe6d9ffa1fe9329a1a4f13d73e64  982  foodday-guest/src/assets/recipes/recipe-046.svg
+          f41a8e5d58737ad032fad168a8f5c905275effdaf9fa35313768feb67e424952  982  foodday-guest/src/assets/recipes/recipe-047.svg
+          2019900aeff4d9f05b61eda203b08af5a1676cf35fa236c48d4da2801fd711c3  988  foodday-guest/src/assets/recipes/recipe-048.svg
+          e355533e5f1e117df677f7985141cef264994771b410f877de09612fc97b7cec  986  foodday-guest/src/assets/recipes/recipe-049.svg
+          880cef7e962f5e3ea01a2aad9f28cf42cdabb7749ea9c3abd9548c2490bf3194  986  foodday-guest/src/assets/recipes/recipe-050.svg
+          085dddd0f421d18f82d33ae87baa90092c2d82e5d5ba806723e2769d8a9bb8a7  5144  foodday-guest/src/components/DraftDish.vue
+          4295acf8a6cae4fae781a752bf2b8323db858cfcc690c8120b9c8dd620a0a89b  10572  foodday-guest/src/components/MenuDrafts.vue
+          ec1a5ee3ba5f2dc20b04d58631ac53264e45d5033ddf897f47b90ee59e6a535f  5183  foodday-guest/src/components/PrivateEditor.vue
+          c09f2a8ca1eac00a79dc3d6bb0549b2b04fb8bfb65e07cabe9f963ef9e2b7fea  1758  foodday-guest/src/components/RecipeCard.vue
+          3dedf3e0a9eaeb75d67a12c224062f3014ad8a65ec641c47974dce02f02e01be  5804  foodday-guest/src/components/RecipeDetail.vue
+          d841b9f4b04bf16e8330d86aa586ba9d1b8d826d4742606243b3d69dc24bf8ee  2398  foodday-guest/src/components/RecipeFilters.vue
+          b674111f91c41229a0f90867787497b6ee61916ba286da93c8dc6814bfe36673  1188  foodday-guest/src/components/RecipeIngredientList.vue
+          dfa11cf75dcc9bea79762ebf98e5616db38b09712674e76ad8f95b6be132b53d  3024  foodday-guest/src/components/RecipeList.vue
+          ccdef92e0af1bb4773d1b8f4abb61a94138fff4bd640307b8d28182dcf8c8ff7  2792  foodday-guest/src/components/RecommendationCard.vue
+          d387665fa679c249d8ed127682c65f3c920f14e070736b4890bd783a3c2366e8  11159  foodday-guest/src/components/ShoppingList.vue
+          93aaf82559c733181e05f5debe589be18e382a3626f041cd65f0579683fae741  911  foodday-guest/src/components/WorkspacePrompts.vue
+          6e123d431c4e2ef1f0ce3fcba2d200a38a11ca038e99680f7629952608e44f84  352  foodday-guest/src/components/final-input.ts
+          1602a55cfe28bae10597b41767cd2e3f5f56f36e33db0be1aff579d88b2c5633  4629  foodday-guest/src/data/ingredients.ts
+          9b8adbf5dcc94e3c2d58234823711b926b9782bfaaba3593b28a4b7131b827c4  38692  foodday-guest/src/data/recipes.ts
+          5024f8b864f7c04aa5ce78593158bacde43aa79d789f06c23907319db1f39241  1409  foodday-guest/src/domain/favorites.ts
+          86005cf2854be2d5fe20c1f795875d93e1a5636ecd8e6d424789bb06eaa30b50  9212  foodday-guest/src/domain/ingredients.ts
+          fbaab05fd08891ac17203989c0edc3a65442665474b8315f4475c5b925148a54  4800  foodday-guest/src/domain/menu-types.ts
+          af8e8624535aafea42b62a6533469fa0e549150ce4f96b77e6815f206e5bb40c  32  foodday-guest/src/domain/menu.ts
+          b415753e177d9d8c8a3d875c6a1bee6de0fad288fe6f2206f1302de488a02d55  4562  foodday-guest/src/domain/private-recipes.ts
+          772b80970a7c3782fd7ff05d05b3963405bd6c70c0fbe20668ab561760f1e0ce  2069  foodday-guest/src/domain/recipe-types.ts
+          ca1df21623b6fccbf1779a0c6197eca86f4ff66478e0ae6eaf42c7c52cc070c2  6620  foodday-guest/src/domain/recipes.ts
+          59f47fce3eafe8aea8fc9167e40c7ddbe28bb4b4b9f53cb23417bed1c09b7519  3653  foodday-guest/src/domain/recommendations.ts
+          fbf843b546673e31684d89e201499c8871e91a40c0d22844a1defe10bea4a009  6231  foodday-guest/src/domain/shopping.ts
+          f58e17750fa810f4e72ac69036453b808251925d6b4ae55c0180dcc802df0232  9656  foodday-guest/src/domain/workspace.ts
+          ca47b2030e1dace88eb8c6df0dd55554e310b2a6e978a2e24678f22700f348fb  1886  foodday-guest/src/kitchen.ts
+          386b8528c48e2596a514acf3be6292cb8a1b9728c8b7bb83d0cfdd57c8fe5b72  276  foodday-guest/src/main.ts
+          a2eae0147316a80711bf9bdf587337aa7c6611e631aea0d51e3ad8be03d16617  321  foodday-guest/src/manifest.json
+          2bac05e4f77e74dc62ad7779aeac3a326f4cc12800070f43dcf1bca964c24a53  226  foodday-guest/src/pages.json
+          47fed4791765e2032f941909d0948cd65a71426f15f206b1d7a7cc17d6633c95  1623  foodday-guest/src/pages/Index.vue
+          0ebe2af9995326b04cec882fdc8c5214329c4f8c04595794b7683e0f8020dc41  4346  foodday-guest/src/pages/Product.vue
+          f2580f8daf95576935082d3119af8cd81f57d0119be332ccf3a5585db58b0df0  16943  foodday-guest/src/recipe-store.ts
+          853da03bb34cb9103bbe15908c030bc31a2aba5dae61dc97210c7d65d56c8487  2119  foodday-guest/src/services/workspace.ts
+          2c472ad63ff2062b470a4d545e6c70ea7625f346a098e1ede5a9b1a19db64972  1455  foodday-guest/src/services/writer.ts
+          c67eac63dc118852faedaa85ed267296b3fb6fd2744eae6187eb62df2f09402c  4055  foodday-guest/src/shopping.css
+          da0dea7405546fc3d5966b53477a0d41eede4192f668c986df67f511e7d39c9b  1298  foodday-guest/src/stores.ts
+          f3f7bdec27fee19c8ad55c45f17e3440cc6155a8ea12aa560e4807d5f9b8b94e  18280  foodday-guest/src/styles.css
+          0e77a59e6dd893aa77864ba1f74eb3f9f931451b12f5cebbe79d8efda88d14c4  6864  foodday-guest/src/workspace.css
+          cf5d3960fac29cfb583c2209afddb3c0246940e5b92c0ba19124ffb1c0925fe4  3699  foodday-guest/tools/pwa.mjs
+          586351881ce4bd7c7c6fce4c43e34b03b3175af8afc52f6e7fa4209a933de993  1225  foodday-guest/tools/worker.js
+          87f201802f43f886c8ea5b6b96cbf69ecb67f5ecd422374fd6d88267cef2ea18  320  foodday-guest/tsconfig.json
+          7af1adbdffaad244585a3224d4ce2d09f5878c1e63585e1159d930ec142acd50  580  foodday-guest/vite.config.ts
+          '''.strip().splitlines()
+          rows=[x.split('  ') for x in expected]
+          names=[p for h,n,p in rows]
+          require(len(set(names))==len(names)==96 and sorted(additions(base,prev))==names)
+          tree=git('ls-tree','-r','-z','--name-only',head,'--','foodday-guest').decode().split('\0')[:-1]
+          require(sorted(tree)==names)
+          dest=Path(os.environ['RUNNER_TEMP'])/'foodday-guest'
+          dest.mkdir()
+          for h,n,p in rows:
+              require(p=='foodday-guest/vite.config.ts' or re.fullmatch(r'foodday-guest/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_-]+\.[a-z]+',p))
+              b=blob(p)
+              require(len(b)==int(n) and digest(b)==h)
+              f=dest/p.split('/',1)[1]
+              f.parent.mkdir(parents=True,exist_ok=True)
+              with f.open('xb') as stream: stream.write(b)
+          pkg=json.loads((dest/'package.json').read_bytes())
+          require(pkg['packageManager']=='pnpm@11.25.0' and pkg['scripts']=={})
+          print('Inputs verified: 96; base, inputs, workflow:',base,prev,head)
+          PY
+      - name: Use the approved Node runtime
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Use the approved package manager
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: '11.25.0'
+          run_install: false
+          cache: false
+      - name: Frozen install in the isolated guest directory
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/foodday-guest"
+          node_version=$(node --version)
+          pnpm_version=$(pnpm --version)
+          test "$node_version" = v24.24.0
+          test "$pnpm_version" = 11.25.0
+          echo "Node $node_version pnpm $pnpm_version"
+          registry=$(pnpm config get registry)
+          test "${registry%/}" = https://registry.npmjs.org
+          sha256sum package.json pnpm-workspace.yaml pnpm-lock.yaml > "$RUNNER_TEMP/guest-inputs.sha256"
+          python3 -I -S - <<'PY'
+          import re,subprocess
+          cmd=['pnpm','install','--frozen-lockfile','--ignore-scripts','--fetch-retries=0']
+          with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT) as process:
+              for line in process.stdout:
+                  if re.search(rb'access (?:is )?denied|permission denied|EACCES|EPERM|forbidden|unauthorized|ERR_PNPM|security exception|integrity mismatch|HTTP [45]\d\d',line,re.I):
+                      process.kill()
+                      raise SystemExit('Install policy or diagnostic failure; stop')
+              if process.wait()!=0: raise SystemExit('Frozen install failed; stop')
+          PY
+          sha256sum --check "$RUNNER_TEMP/guest-inputs.sha256"
+      - name: One guest H5 build and static packaging only
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/foodday-guest"
+          test ! -e dist
+          python3 -I -S - <<'PY'
+          import os,re,subprocess
+          from pathlib import Path
+          work=Path.cwd()
+          env={'PATH':os.environ['PATH'],'HOME':os.environ['RUNNER_TEMP'],'CI':'true',
+               'UNI_CLI_CONTEXT':str(work),'UNI_INPUT_DIR':str(work/'src'),
+               'UNI_OUTPUT_DIR':str(work/'dist/guest'),'UNI_DISABLE_UPDATE_CHECK':'1',
+               'FOODDAY_LIVE':'0','FOODDAY_FIXTURE':'0','NO_COLOR':'1','LANG':'C.UTF-8'}
+          def run(args):
+              with subprocess.Popen(['node',*args],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT) as child:
+                  for line in child.stdout:
+                      if re.search(rb'access (?:is )?denied|permission denied|EACCES|EPERM|forbidden|unauthorized|\[ERROR\]|build failed|security exception',line,re.I):
+                          child.kill()
+                          raise SystemExit('Build diagnostic or access failure; stop')
+                  if child.wait()!=0: raise SystemExit('Command failed; stop')
+          run(['node_modules/@dcloudio/vite-plugin-uni/bin/uni.js','build','-p','h5'])
+          if not (work/'dist/guest/index.html').is_file(): raise SystemExit('Missing guest entry')
+          run(['tools/pwa.mjs'])
+          PY
+      - name: Check shell, policy, images and offline scope without publishing
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/foodday-guest"
+          python3 -I -S - <<'PY'
+          from pathlib import Path
+          import hashlib,json,re
+          def require(ok):
+              if not ok: raise SystemExit('Guest output check failed; stop')
+          d=Path('dist/guest')
+          base='/foodday-v020-preview/'
+          prefix='foodday-fe-g-guest-'
+          require(not d.is_symlink() and not any(p.is_symlink() for p in d.rglob('*')))
+          files={p.relative_to(d).as_posix():p.read_bytes() for p in d.rglob('*') if p.is_file()}
+          shell={'index.html','manifest.webmanifest','sw.js','register.js','icon-192.png','icon-512.png','.nojekyll'}
+          require(shell<=files.keys() and files['.nojekyll']==b'')
+          require(all(re.fullmatch(r'assets/[A-Za-z0-9_.-]+\.(js|css|svg|png|jpg|webp|woff2?)',p) for p in files.keys()-shell))
+          html=files['index.html'].decode()
+          require("connect-src 'none'" in html and "script-src 'self'" in html and base+'register.js' in html and base+'manifest.webmanifest' in html)
+          require(not re.search(r'<script\b(?![^>]*\bsrc=)',html,re.I))
+          refs=re.findall(r'''(?:src|href)=["']([^"']+)''',html)
+          require(all(p.startswith(base) and p[len(base):] in files for p in refs))
+          require(all(any(p.startswith(base+'assets/') and p.endswith(ext) for p in refs) for ext in ['.js','.css']))
+          covers={hashlib.sha256(p.read_bytes()).digest() for p in Path('src/assets/recipes').glob('*.svg')}
+          require(len(covers)==50 and covers<={hashlib.sha256(b).digest() for p,b in files.items() if p.endswith('.svg')})
+          manifest=json.loads(files['manifest.webmanifest'])
+          require(all(manifest[k]==base for k in ['id','scope','start_url']))
+          require({i['src'] for i in manifest['icons']}=={base+'icon-192.png',base+'icon-512.png'})
+          require("register('"+base+"sw.js', {scope:'"+base+"'" in files['register.js'].decode())
+          paths=sorted(base+p for p in files.keys()-{'sw.js','.nojekyll'})
+          compact=json.dumps(paths,separators=(',',':'))
+          worker=Path('tools/worker.js').read_bytes()
+          h=hashlib.sha256(worker+compact.encode())
+          for p in paths: h.update(files[p[len(base):]])
+          version=prefix+h.hexdigest()[:16]
+          expected=f"const prefix='{prefix}', version='{version}', base={json.dumps(base)}, paths={compact};\n".encode()+worker
+          require(files['sw.js']==expected)
+          for p,b in files.items():
+              if p.endswith(('.html','.js','.css','.svg','.webmanifest')):
+                  require(not re.search(rb'supabase|service_role|fd_sync|api_write|foodday:fixture|foodday:fe-g-internal|sb_(secret|publishable)_|github_pat_|-----BEGIN .*PRIVATE KEY|/FoodDay/|/home/runner/|[A-Z]:\\Users\\|sourceMappingURL=',b,re.I))
+          print('Guest static checks only:',len(files),'files,',len(paths),'precache entries, 50 covers, version',version)
+          PY
