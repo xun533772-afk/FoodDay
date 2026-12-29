@@ -1,53 +1,43 @@
-          if hashlib.sha256(('\n'.join(public)+'\n').encode()).hexdigest()!=os.environ['FD_CONFIG_SHA256']: raise SystemExit('Configuration mismatch')
-          env.update(FD_RELEASE='1',FD_PUBLIC_URL=public[0],FD_PUBLIC_KEY=public[1],FD_SITE_ORIGIN=public[2])
-          def run(args):
-              with subprocess.Popen(['node',*args],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT) as child:
-                  for line in child.stdout:
-                      if re.search(rb'access (?:is )?denied|permission denied|EACCES|EPERM|forbidden|unauthorized|\[ERROR\]|build failed|security exception',line,re.I):
-                          child.kill()
-                          raise SystemExit('Build diagnostic or access failure; stop')
-                  if child.wait()!=0: raise SystemExit('Command failed; stop')
-          run(['node_modules/vue-tsc/bin/vue-tsc.js','--noEmit'])
-          run(['node_modules/@dcloudio/vite-plugin-uni/bin/uni.js','build','-p','h5'])
-          if not (work/'dist/release/index.html').is_file(): raise SystemExit('Missing entry')
-          run(['tools/pwa.mjs'])
-          PY
-      - name: Verify the exact release tree without deploying
+name: FoodDay full H5 validation 020
+on:
+  push:
+    branches: ['test/v020-full-h5-clean']
+    paths: ['.github/workflows/foodday-full-h5.yml']
+permissions:
+  contents: read
+concurrency:
+  group: foodday-v020-full-build
+  cancel-in-progress: false
+jobs:
+  build:
+    if: >-
+      github.repository == 'xun533772-afk/FoodDay' &&
+      github.event.repository.visibility == 'public' && toJSON(github.event.repository.fork) == 'false' &&
+      github.event.repository.default_branch == 'main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.actor &&
+      github.event_name == 'push' && github.ref == 'refs/heads/test/v020-full-h5-clean' &&
+      github.event.created == false && github.event.deleted == false && github.event.forced == false &&
+      github.event.head_commit.id == github.sha && github.event.after == github.sha &&
+      github.run_number == '2' && github.run_attempt == '1' &&
+      github.event.before == '97fe4e9c5482faa9ec34f70ff0ba435d3c05ea0d' &&
+      github.event.head_commit.message == format('FULL020 {0}', github.event.before)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      CI: 'true'
+      npm_config_fetch_retries: '0'
+      pnpm_config_fetch_retries: '0'
+      npm_config_registry: 'https://registry.npmjs.org/'
+      pnpm_config_registry: 'https://registry.npmjs.org/'
+      UNI_DISABLE_UPDATE_CHECK: '1'
+    steps:
+      - name: Require the exact verified repository, source and public configuration
         env:
-          FD_PUBLIC_URL: ${{ vars.FD_PUBLIC_URL }}
-          FD_PUBLIC_KEY: ${{ vars.FD_PUBLIC_KEY }}
-          FD_SITE_ORIGIN: ${{ vars.FD_SITE_ORIGIN }}
-        run: |
-          set -euo pipefail
-          cd "$RUNNER_TEMP/fd-full"
-          python3 -I -S - <<'PY'
-          from pathlib import Path
-          import hashlib,json,re,os
-          def require(ok):
-              if not ok: raise SystemExit('Product output check failed; stop')
-          d=Path('dist/release')
-          base='/FoodDay/'
-          prefix='foodday-full-020-'
-          require(not d.is_symlink() and not any(p.is_symlink() for p in d.rglob('*')))
-          files={p.relative_to(d).as_posix():p.read_bytes() for p in d.rglob('*') if p.is_file()}
-          shell={'index.html','manifest.webmanifest','sw.js','register.js','icon-192.png','icon-512.png','.nojekyll'}
-          require(shell<=files.keys() and files['.nojekyll']==b'')
-          require(all(re.fullmatch(r'assets/[A-Za-z0-9_.-]+\.(js|css|svg|png|jpg|webp|woff2?)',p) for p in files.keys()-shell))
-          html=files['index.html'].decode()
-          require("connect-src "+os.environ["FD_PUBLIC_URL"]+";" in html and "script-src 'self'" in html and base+'register.js' in html and base+'manifest.webmanifest' in html)
-          require(not re.search(r'<script\b(?![^>]*\bsrc=)',html,re.I))
-          refs=re.findall(r'''(?:src|href)=["']([^"']+)''',html)
-          require(all(p.startswith(base) and p[len(base):] in files for p in refs))
-          require(all(any(p.startswith(base+'assets/') and p.endswith(ext) for p in refs) for ext in ['.js','.css']))
-          covers={hashlib.sha256(p.read_bytes()).digest() for p in Path('src/assets/recipes').glob('*.svg')}
-          require(len(covers)==50 and covers<={hashlib.sha256(b).digest() for p,b in files.items() if p.endswith('.svg')})
-          manifest=json.loads(files['manifest.webmanifest'])
-          require(all(manifest[k]==base for k in ['id','scope','start_url']))
-          require({i['src'] for i in manifest['icons']}=={base+'icon-192.png',base+'icon-512.png'})
-          require("register('"+base+"sw.js', {scope:'"+base+"'" in files['register.js'].decode())
-          paths=sorted(base+p for p in files.keys()-{'sw.js','.nojekyll'})
-          compact=json.dumps(paths,separators=(',',':'))
-          worker=Path('tools/worker.js').read_bytes()
-          h=hashlib.sha256(worker+compact.encode())
-          for p in paths: h.update(files[p[len(base):]])
-          version=prefix+h.hexdigest()[:16]
+          EXPECTED_ID: ${{ vars.FD_020_REPO_ID }}
+          PARENT: ${{ github.event.before }}
+          INPUT_COMMIT: ${{ vars.FD_020_INPUT_COMMIT }}
+          APPROVED_WORKFLOW: ${{ vars.FD_020_WORKFLOW_SHA256 }}
+          WORKFLOW_SHA: ${{ github.workflow_sha }}
