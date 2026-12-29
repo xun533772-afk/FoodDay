@@ -18,7 +18,7 @@ jobs:
       github.event_name == 'push' && github.ref == 'refs/heads/test/v020-full-h5-clean' &&
       github.event.created == false && github.event.deleted == false && github.event.forced == false &&
       github.event.head_commit.id == github.sha && github.event.after == github.sha &&
-      github.run_number == '5' && github.run_attempt == '1'
+      github.run_number == '6' && github.run_attempt == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -34,17 +34,17 @@ jobs:
     steps:
       - name: Require the exact verified repository, source and public configuration
         env:
-          EXPECTED_ID: ${{ vars.FD_020_REPO_ID }}
+          EXPECTED_ID: '1500239666'
           PARENT: ${{ github.event.before }}
           COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
-          RECOVERY_PARENT: ${{ vars.FD_020_RECOVERY_PARENT }}
-          INPUT_COMMIT: ${{ vars.FD_020_INPUT_COMMIT }}
-          APPROVED_WORKFLOW: ${{ vars.FD_020_WORKFLOW_SHA256 }}
+          RECOVERY_PARENT: '660a0d93199e670419c95ced35713f2cd63589cb'
+          INPUT_COMMIT: '1cdd136c59eb3025861a3dc303d4cba6c69d7154'
+          APPROVED_WORKFLOW: ${{ vars.FD_H5_FINAL_FILE_SHA256 }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
-          FD_PUBLIC_URL: ${{ vars.FD_PUBLIC_URL }}
+          FD_PUBLIC_URL: 'https://jyarvudduckmsmcdmcyt.supabase.co'
           FD_PUBLIC_KEY: ${{ vars.FD_PUBLIC_KEY }}
-          FD_SITE_ORIGIN: ${{ vars.FD_SITE_ORIGIN }}
-          FD_CONFIG_SHA256: ${{ vars.FD_CONFIG_SHA256 }}
+          FD_SITE_ORIGIN: 'https://xun533772-afk.github.io'
+          FD_CONFIG_SHA256: 'bf06005027c4e967b126d4cb14c679f3555cda2c5ff22dc162d368d604d3329a'
         run: |
           set -euo pipefail
           python3 -I -S - <<'GATE'
@@ -56,8 +56,8 @@ jobs:
               'public-key-present': bool(values[1]),
               'repository-id': e.get('EXPECTED_ID')==e.get('GITHUB_REPOSITORY_ID')=='1500239666',
               'verified-source-tip': e.get('INPUT_COMMIT')=='1cdd136c59eb3025861a3dc303d4cba6c69d7154',
-              'exact-recovery-parent': bool(re.fullmatch(r'c26bfb9[0-9a-f]{33}',e.get('RECOVERY_PARENT',''))) and e.get('PARENT')==e.get('RECOVERY_PARENT'),
-              'approved-commit-message': e.get('COMMIT_MESSAGE')=='FULL020 RECOVERY 5',
+              'exact-recovery-parent': e.get('RECOVERY_PARENT')==e.get('PARENT')=='660a0d93199e670419c95ced35713f2cd63589cb',
+              'approved-commit-message': e.get('COMMIT_MESSAGE')=='FULL020 RECOVERY 6',
               'workflow-revision': e.get('WORKFLOW_SHA')==e.get('GITHUB_SHA') and bool(re.fullmatch('[0-9a-f]{40}',e.get('GITHUB_SHA',''))) and bool(re.fullmatch('[0-9a-f]{64}',e.get('APPROVED_WORKFLOW',''))),
               'public-config-format': values[0]=='https://jyarvudduckmsmcdmcyt.supabase.co' and bool(re.fullmatch(r'sb_publishable_[a-zA-Z0-9_-]{16,}',values[1])) and values[2]=='https://xun533772-afk.github.io',
               'public-config-digest': cfg==e.get('FD_CONFIG_SHA256')=='bf06005027c4e967b126d4cb14c679f3555cda2c5ff22dc162d368d604d3329a',
@@ -72,7 +72,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           path: source
-          fetch-depth: 6
+          fetch-depth: 7
           persist-credentials: false
           submodules: false
           lfs: false
@@ -82,9 +82,9 @@ jobs:
             /.github/workflows/foodday-full-h5.yml
       - name: Require exact recovery history and a byte-exact product subtree
         env:
-          INPUT_COMMIT: ${{ vars.FD_020_INPUT_COMMIT }}
-          RECOVERY_PARENT: ${{ vars.FD_020_RECOVERY_PARENT }}
-          APPROVED_WORKFLOW: ${{ vars.FD_020_WORKFLOW_SHA256 }}
+          INPUT_COMMIT: '1cdd136c59eb3025861a3dc303d4cba6c69d7154'
+          RECOVERY_PARENT: '660a0d93199e670419c95ced35713f2cd63589cb'
+          APPROVED_WORKFLOW: ${{ vars.FD_H5_FINAL_FILE_SHA256 }}
         run: |
           set -euo pipefail
           python3 -I -S - <<'PY'
@@ -100,9 +100,11 @@ jobs:
           wf='.github/workflows/foodday-full-h5.yml'
           require(git('rev-parse','HEAD').decode().strip()==head, 'checked-out revision')
           failed='97fe4e9c5482faa9ec34f70ff0ba435d3c05ea0d'
-          bad4=os.environ['RECOVERY_PARENT']
-          require(re.fullmatch(r'c26bfb9[0-9a-f]{33}',bad4), 'pinned fourth predecessor')
-          require(git('rev-list','--parents','-1',head).decode().split()==[head,bad4], 'fifth direct parent')
+          bad5=os.environ['RECOVERY_PARENT']
+          bad4='c26bfb95db44dbe8624099518304ef660ab0d86e'
+          require(bad5=='660a0d93199e670419c95ced35713f2cd63589cb', 'pinned fifth predecessor')
+          require(git('rev-list','--parents','-1',head).decode().split()==[head,bad5], 'sixth direct parent')
+          require(git('rev-list','--parents','-1',bad5).decode().split()==[bad5,bad4], 'fifth history')
           prev4=git('rev-list','--parents','-1',bad4).decode().split()
           require(len(prev4)==2 and prev4[0]==bad4 and re.fullmatch(r'83fd950[0-9a-f]{33}',prev4[1]), 'fourth history')
           bad3=prev4[1]
@@ -114,7 +116,7 @@ jobs:
           require(git('diff','--no-renames','--name-status',prior,failed).decode().split()==['A',wf], 'first file addition')
           require(git('ls-tree',failed,'--',wf).startswith(b'100644 blob '))
           require(digest(git('cat-file','blob',failed+':'+wf))=='d9b7ab2e0d76de6247a78da33d19ea261f8162b6c98e6bf6980977accb528d79', 'first workflow bytes')
-          for before,after in [(failed,bad2),(bad2,bad3),(bad3,bad4),(bad4,head)]:
+          for before,after in [(failed,bad2),(bad2,bad3),(bad3,bad4),(bad4,bad5),(bad5,head)]:
               require(git('diff','--no-renames','--name-status',before,after).decode().split()==['M',wf], 'workflow-only correction')
               require(git('ls-tree',after,'--',wf).startswith(b'100644 blob '))
           require(git('ls-tree',head,'--',wf).startswith(b'100644 blob '))
@@ -175,10 +177,10 @@ jobs:
           sha256sum --check "$RUNNER_TEMP/full-inputs.sha256"
       - name: Build the complete H5 candidate once
         env:
-          FD_PUBLIC_URL: ${{ vars.FD_PUBLIC_URL }}
+          FD_PUBLIC_URL: 'https://jyarvudduckmsmcdmcyt.supabase.co'
           FD_PUBLIC_KEY: ${{ vars.FD_PUBLIC_KEY }}
-          FD_SITE_ORIGIN: ${{ vars.FD_SITE_ORIGIN }}
-          FD_CONFIG_SHA256: ${{ vars.FD_CONFIG_SHA256 }}
+          FD_SITE_ORIGIN: 'https://xun533772-afk.github.io'
+          FD_CONFIG_SHA256: 'bf06005027c4e967b126d4cb14c679f3555cda2c5ff22dc162d368d604d3329a'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/fd-full"
@@ -210,9 +212,9 @@ jobs:
           PY
       - name: Verify the exact release tree without deploying
         env:
-          FD_PUBLIC_URL: ${{ vars.FD_PUBLIC_URL }}
+          FD_PUBLIC_URL: 'https://jyarvudduckmsmcdmcyt.supabase.co'
           FD_PUBLIC_KEY: ${{ vars.FD_PUBLIC_KEY }}
-          FD_SITE_ORIGIN: ${{ vars.FD_SITE_ORIGIN }}
+          FD_SITE_ORIGIN: 'https://xun533772-afk.github.io'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/fd-full"
