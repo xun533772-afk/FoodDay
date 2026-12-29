@@ -41,3 +41,207 @@ jobs:
           INPUT_COMMIT: ${{ vars.FD_020_INPUT_COMMIT }}
           APPROVED_WORKFLOW: ${{ vars.FD_020_WORKFLOW_SHA256 }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
+          FD_PUBLIC_URL: ${{ vars.FD_PUBLIC_URL }}
+          FD_PUBLIC_KEY: ${{ vars.FD_PUBLIC_KEY }}
+          FD_SITE_ORIGIN: ${{ vars.FD_SITE_ORIGIN }}
+          FD_CONFIG_SHA256: ${{ vars.FD_CONFIG_SHA256 }}
+        run: |
+          set -euo pipefail
+          python3 -I -S - <<'GATE'
+          import hashlib,os,re
+          e=os.environ
+          values=[e.get(k,'') for k in ['FD_PUBLIC_URL','FD_PUBLIC_KEY','FD_SITE_ORIGIN']]
+          cfg=hashlib.sha256(('\n'.join(values)+'\n').encode()).hexdigest()
+          checks={
+              'public-key-present': bool(values[1]),
+              'repository-id': e.get('EXPECTED_ID')==e.get('GITHUB_REPOSITORY_ID')=='1500239666',
+              'verified-source-tip': e.get('INPUT_COMMIT')=='1cdd136c59eb3025861a3dc303d4cba6c69d7154' and e.get('PARENT')=='97fe4e9c5482faa9ec34f70ff0ba435d3c05ea0d',
+              'workflow-revision': e.get('WORKFLOW_SHA')==e.get('GITHUB_SHA') and bool(re.fullmatch('[0-9a-f]{40}',e.get('GITHUB_SHA',''))) and bool(re.fullmatch('[0-9a-f]{64}',e.get('APPROVED_WORKFLOW',''))),
+              'public-config-format': values[0]=='https://jyarvudduckmsmcdmcyt.supabase.co' and bool(re.fullmatch(r'sb_publishable_[a-zA-Z0-9_-]{16,}',values[1])) and values[2]=='https://xun533772-afk.github.io',
+              'public-config-digest': cfg==e.get('FD_CONFIG_SHA256')=='bf06005027c4e967b126d4cb14c679f3555cda2c5ff22dc162d368d604d3329a',
+          }
+          for label,ok in checks.items():
+              print(label+': '+('PASS' if ok else 'FAIL'),flush=True)
+          if not all(checks.values()): raise SystemExit('Preflight failed; stop before checkout or install')
+          print('Exact source and public configuration: PASS')
+          GATE
+      - name: Checkout immutable source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          path: source
+          fetch-depth: 3
+          persist-credentials: false
+          submodules: false
+          lfs: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /product/
+            /.github/workflows/foodday-full-h5.yml
+      - name: Require exact failed predecessor, one workflow correction and a byte-exact product subtree
+        env:
+          INPUT_COMMIT: ${{ vars.FD_020_INPUT_COMMIT }}
+          APPROVED_WORKFLOW: ${{ vars.FD_020_WORKFLOW_SHA256 }}
+        run: |
+          set -euo pipefail
+          python3 -I -S - <<'PY'
+          from pathlib import Path
+          import os,hashlib,subprocess,re
+          os.chdir("source")
+          def require(value):
+              if not value: raise SystemExit('Input check failed')
+          def git(*args): return subprocess.check_output(['git','--no-replace-objects',*args])
+          def digest(b): return hashlib.sha256(b).hexdigest()
+          head=os.environ['GITHUB_SHA']
+          prior=os.environ['INPUT_COMMIT']
+          wf='.github/workflows/foodday-full-h5.yml'
+          require(git('rev-parse','HEAD').decode().strip()==head)
+          failed='97fe4e9c5482faa9ec34f70ff0ba435d3c05ea0d'
+          require(git('rev-list','--parents','-1',head).decode().split()==[head,failed])
+          require(git('rev-list','--parents','-1',failed).decode().split()==[failed,prior])
+          require(git('diff','--no-renames','--name-status',prior,failed).decode().split()==['A',wf])
+          require(git('ls-tree',failed,'--',wf).startswith(b'100644 blob '))
+          require(digest(git('cat-file','blob',failed+':'+wf))=='d9b7ab2e0d76de6247a78da33d19ea261f8162b6c98e6bf6980977accb528d79')
+          require(git('diff','--no-renames','--name-status',failed,head).decode().split()==['M',wf])
+          require(git('ls-tree',head,'--',wf).startswith(b'100644 blob '))
+          require(digest(git('cat-file','blob',head+':'+wf))==os.environ['APPROVED_WORKFLOW'])
+          rows=[]
+          for rec in git('ls-tree','-r','-z',head,'--','product').split(b'\0')[:-1]:
+              meta,name=rec.split(b'\t',1)
+              name=name.decode('ascii')
+              require(re.fullmatch(r'product/(?:[a-zA-Z0-9_-]+/)*[a-zA-Z0-9_.-]+',name) and '..' not in name)
+              mode,kind,oid=meta.split()
+              require(mode==b'100644' and kind==b'blob')
+              data=git('cat-file','blob',oid.decode())
+              rows.append((name,data))
+          listing=''.join(digest(data)+'  '+str(len(data))+'  '+name+'\n' for name,data in sorted(rows))
+          require(len(rows)==102 and digest(listing.encode())=='2b6d1db9fc19b4a665d6df02b5f5ef6cc1a07dede04ba9aab711901608ac7991')
+          dest=Path(os.environ['RUNNER_TEMP'])/'fd-full'
+          dest.mkdir()
+          for name,data in rows:
+              file=dest/name.split('/',1)[1]
+              file.parent.mkdir(exist_ok=True,parents=True)
+              with file.open('xb') as f: f.write(data)
+          print('Validated input files',len(rows),digest(listing.encode()))
+          PY
+      - name: Use the approved Node runtime
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Use the approved package manager
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: '11.25.0'
+          run_install: false
+          cache: false
+      - name: Frozen install in the isolated product directory
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/fd-full"
+          node_version=$(node --version)
+          pnpm_version=$(pnpm --version)
+          test "$node_version" = v24.24.0
+          test "$pnpm_version" = 11.25.0
+          echo "Node $node_version pnpm $pnpm_version"
+          registry=$(pnpm config get registry)
+          test "${registry%/}" = https://registry.npmjs.org
+          sha256sum package.json pnpm-workspace.yaml pnpm-lock.yaml > "$RUNNER_TEMP/full-inputs.sha256"
+          python3 -I -S - <<'PY'
+          import re,subprocess
+          cmd=['pnpm','install','--frozen-lockfile','--ignore-scripts','--fetch-retries=0']
+          with subprocess.Popen(cmd,stdout=subprocess.PIPE,stderr=subprocess.STDOUT) as process:
+              for line in process.stdout:
+                  if re.search(rb'access (?:is )?denied|permission denied|EACCES|EPERM|forbidden|unauthorized|ERR_PNPM|security exception|integrity mismatch|HTTP [45]\d\d',line,re.I):
+                      process.kill()
+                      raise SystemExit('Install policy or diagnostic failure; stop')
+              if process.wait()!=0: raise SystemExit('Frozen install failed; stop')
+          PY
+          sha256sum --check "$RUNNER_TEMP/full-inputs.sha256"
+      - name: Build the complete H5 candidate once
+        env:
+          FD_PUBLIC_URL: ${{ vars.FD_PUBLIC_URL }}
+          FD_PUBLIC_KEY: ${{ vars.FD_PUBLIC_KEY }}
+          FD_SITE_ORIGIN: ${{ vars.FD_SITE_ORIGIN }}
+          FD_CONFIG_SHA256: ${{ vars.FD_CONFIG_SHA256 }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/fd-full"
+          test ! -e dist
+          python3 -I -S - <<'PY'
+          import os,re,subprocess
+          from pathlib import Path
+          work=Path.cwd()
+          env={'PATH':os.environ['PATH'],'HOME':os.environ['RUNNER_TEMP'],'CI':'true',
+               'UNI_CLI_CONTEXT':str(work),'UNI_INPUT_DIR':str(work/'src'),
+               'UNI_OUTPUT_DIR':str(work/'dist/release'),'UNI_DISABLE_UPDATE_CHECK':'1',
+               'FOODDAY_LIVE':'0','FOODDAY_FIXTURE':'0','NO_COLOR':'1','LANG':'C.UTF-8'}
+          import hashlib
+          public=[os.environ[k] for k in ['FD_PUBLIC_URL','FD_PUBLIC_KEY','FD_SITE_ORIGIN']]
+          if not (re.fullmatch(r'https://[a-z0-9]+\.supabase\.co',public[0]) and re.fullmatch(r'sb_publishable_[a-zA-Z0-9_-]{16,}',public[1]) and re.fullmatch(r'https://[a-z0-9][a-z0-9.-]+[a-z0-9]',public[2])): raise SystemExit('Missing or invalid public configuration')
+          if hashlib.sha256(('\n'.join(public)+'\n').encode()).hexdigest()!=os.environ['FD_CONFIG_SHA256']: raise SystemExit('Configuration mismatch')
+          env.update(FD_RELEASE='1',FD_PUBLIC_URL=public[0],FD_PUBLIC_KEY=public[1],FD_SITE_ORIGIN=public[2])
+          def run(args):
+              with subprocess.Popen(['node',*args],env=env,stdout=subprocess.PIPE,stderr=subprocess.STDOUT) as child:
+                  for line in child.stdout:
+                      if re.search(rb'access (?:is )?denied|permission denied|EACCES|EPERM|forbidden|unauthorized|\[ERROR\]|build failed|security exception',line,re.I):
+                          child.kill()
+                          raise SystemExit('Build diagnostic or access failure; stop')
+                  if child.wait()!=0: raise SystemExit('Command failed; stop')
+          run(['node_modules/vue-tsc/bin/vue-tsc.js','--noEmit'])
+          run(['node_modules/@dcloudio/vite-plugin-uni/bin/uni.js','build','-p','h5'])
+          if not (work/'dist/release/index.html').is_file(): raise SystemExit('Missing entry')
+          run(['tools/pwa.mjs'])
+          PY
+      - name: Verify the exact release tree without deploying
+        env:
+          FD_PUBLIC_URL: ${{ vars.FD_PUBLIC_URL }}
+          FD_PUBLIC_KEY: ${{ vars.FD_PUBLIC_KEY }}
+          FD_SITE_ORIGIN: ${{ vars.FD_SITE_ORIGIN }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/fd-full"
+          python3 -I -S - <<'PY'
+          from pathlib import Path
+          import hashlib,json,re,os
+          def require(ok):
+              if not ok: raise SystemExit('Product output check failed; stop')
+          d=Path('dist/release')
+          base='/FoodDay/'
+          prefix='foodday-full-020-'
+          require(not d.is_symlink() and not any(p.is_symlink() for p in d.rglob('*')))
+          files={p.relative_to(d).as_posix():p.read_bytes() for p in d.rglob('*') if p.is_file()}
+          shell={'index.html','manifest.webmanifest','sw.js','register.js','icon-192.png','icon-512.png','.nojekyll'}
+          require(shell<=files.keys() and files['.nojekyll']==b'')
+          require(all(re.fullmatch(r'assets/[A-Za-z0-9_.-]+\.(js|css|svg|png|jpg|webp|woff2?)',p) for p in files.keys()-shell))
+          html=files['index.html'].decode()
+          require("connect-src "+os.environ["FD_PUBLIC_URL"]+";" in html and "script-src 'self'" in html and base+'register.js' in html and base+'manifest.webmanifest' in html)
+          require(not re.search(r'<script\b(?![^>]*\bsrc=)',html,re.I))
+          refs=re.findall(r'''(?:src|href)=["']([^"']+)''',html)
+          require(all(p.startswith(base) and p[len(base):] in files for p in refs))
+          require(all(any(p.startswith(base+'assets/') and p.endswith(ext) for p in refs) for ext in ['.js','.css']))
+          covers={hashlib.sha256(p.read_bytes()).digest() for p in Path('src/assets/recipes').glob('*.svg')}
+          require(len(covers)==50 and covers<={hashlib.sha256(b).digest() for p,b in files.items() if p.endswith('.svg')})
+          manifest=json.loads(files['manifest.webmanifest'])
+          require(all(manifest[k]==base for k in ['id','scope','start_url']))
+          require({i['src'] for i in manifest['icons']}=={base+'icon-192.png',base+'icon-512.png'})
+          require("register('"+base+"sw.js', {scope:'"+base+"'" in files['register.js'].decode())
+          paths=sorted(base+p for p in files.keys()-{'sw.js','.nojekyll'})
+          compact=json.dumps(paths,separators=(',',':'))
+          worker=Path('tools/worker.js').read_bytes()
+          h=hashlib.sha256(worker+compact.encode())
+          for p in paths: h.update(files[p[len(base):]])
+          version=prefix+h.hexdigest()[:16]
+          expected=f"const prefix='{prefix}', version='{version}', base={json.dumps(base)}, paths={compact};\n".encode()+worker
+          require(files['sw.js']==expected)
+          for p,b in files.items():
+              if p.endswith(('.html','.js','.css','.svg','.webmanifest')):
+                  require(not re.search(rb'service_role|fd_sync|foodday:fixture|foodday:fe-g-internal|sb_secret_|github_pat_|-----BEGIN .*PRIVATE KEY|/foodday-v020-preview/|/home/runner/|[A-Z]:\\Users\\|sourceMappingURL=',b,re.I))
+          js=b'\n'.join(b for p,b in files.items() if p.endswith('.js'))
+          require(all(os.environ[k].encode() in js for k in ['FD_PUBLIC_URL','FD_PUBLIC_KEY','FD_SITE_ORIGIN']))
+          require(all(k in js for k in [b'api_write',b'fd_recipe',b'user_settings',b'foodday:full:v020:sync.v2:']))
+          listing=''.join(hashlib.sha256(b).hexdigest()+'  '+str(len(b))+'  '+p+'\n' for p,b in sorted(files.items()))
+          print(listing,end='')
+          print('RELEASE_TREE_SHA256',hashlib.sha256(listing.encode()).hexdigest())
+          print('Static shell and covers verified',len(files),len(paths),version)
+          PY
