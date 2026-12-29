@@ -1,0 +1,291 @@
+# Local candidate only. workflow_dispatch requires prior default-branch registration.
+# Run 1, attempt 1 only: an invalid dispatch or failure consumes this opportunity.
+name: FoodDay V0.2.0 Pages (one time)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type PUBLISH_V020_ONCE exactly to publish the verified product'
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  build:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.repository == 'xun533772-afk/FoodDay' &&
+      github.event.repository.visibility == 'public' && toJSON(github.event.repository.fork) == 'false' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.actor &&
+      github.ref == 'refs/heads/test/v020-full-h5-clean' &&
+      github.run_number == '1' && github.run_attempt == '1' &&
+      inputs.confirmation == 'PUBLISH_V020_ONCE'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+    defaults:
+      run:
+        shell: python3 -I -S {0}
+    outputs:
+      summary: ${{ steps.verify.outputs.summary }}
+      site: ${{ steps.verify.outputs.site }}
+    env:
+      SOURCE_SHA: '1cdd136c59eb3025861a3dc303d4cba6c69d7154'
+      npm_config_fetch_retries: '0'
+      pnpm_config_fetch_retries: '0'
+      npm_config_registry: 'https://registry.npmjs.org/'
+      pnpm_config_registry: 'https://registry.npmjs.org/'
+    steps:
+      - name: Enforce case-sensitive manual approval before checkout
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          import os
+          expected = {
+              'CONFIRMATION': 'PUBLISH_V020_ONCE', 'GITHUB_EVENT_NAME': 'workflow_dispatch',
+              'GITHUB_REPOSITORY': 'xun533772-afk/FoodDay',
+              'GITHUB_REF': 'refs/heads/test/v020-full-h5-clean',
+              'GITHUB_RUN_NUMBER': '1', 'GITHUB_RUN_ATTEMPT': '1',
+          }
+          if any(os.environ.get(k) != v for k, v in expected.items()):
+              raise SystemExit('Manual publication gate failed')
+
+      - name: Read the existing Pages configuration only
+        id: pages
+        uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+        with:
+          enablement: false
+
+      - name: Check out only product from the approved commit, never the dispatch tip
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: xun533772-afk/FoodDay
+          ref: '1cdd136c59eb3025861a3dc303d4cba6c69d7154'
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+          lfs: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /product/
+
+      - name: Verify source bytes and reject links, extra files and local overrides
+        run: |
+          import os, re, subprocess
+          from pathlib import Path
+          def git(*args):
+              return subprocess.check_output(['git', '--no-replace-objects', *args])
+          if git('rev-parse', 'HEAD').decode().strip() != os.environ['SOURCE_SHA']:
+              raise SystemExit('Unexpected source commit')
+          root = Path('product')
+          if root.is_symlink() or not root.is_dir():
+              raise SystemExit('Missing product directory')
+          paths = set()
+          for row in git('ls-tree', '-rz', 'HEAD', '--', 'product/').split(b'\0')[:-1]:
+              meta, raw = row.split(b'\t', 1)
+              mode, kind, oid = meta.split()
+              name = raw.decode('ascii')
+              if (mode != b'100644' or kind != b'blob' or '..' in name or
+                  not re.fullmatch(r'product/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_][A-Za-z0-9_.-]*', name)):
+                  raise SystemExit('Unexpected product entry')
+              paths.add(Path(name))
+          disk = list(root.rglob('*'))
+          if any(p.is_symlink() for p in disk) or {p for p in disk if p.is_file()} != paths:
+              raise SystemExit('Unsafe or incomplete checkout')
+          for p in paths:
+              if p.read_bytes() != git('cat-file', 'blob', 'HEAD:' + p.as_posix()):
+                  raise SystemExit('Product byte mismatch')
+          required = ['package.json','pnpm-lock.yaml','pnpm-workspace.yaml','vite.config.ts',
+                      'index.html','src/main.ts','tools/pwa.mjs','tools/worker.js']
+          if any(root / f not in paths for f in required) or any((root / f).exists() for f in ['dist','node_modules']):
+              raise SystemExit('Invalid build layout')
+          print('Verified product files:', len(paths), 'at', os.environ['SOURCE_SHA'])
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          version: '11.25.0'
+          run_install: false
+          cache: false
+
+      - name: Install locked dependencies once, without lifecycle scripts
+        working-directory: product
+        run: |
+          import subprocess, re
+          from pathlib import Path
+          def read(*cmd):
+              return subprocess.check_output(cmd, text=True).strip()
+          if read('node','--version') != 'v24.24.0' or read('pnpm','--version') != '11.25.0':
+              raise SystemExit('Unexpected toolchain')
+          if read('pnpm','config','get','registry').rstrip('/') != 'https://registry.npmjs.org':
+              raise SystemExit('Unexpected registry')
+          files = [Path(s) for s in ('package.json','pnpm-lock.yaml','pnpm-workspace.yaml')]
+          before = [p.read_bytes() for p in files]
+          cmd = ['pnpm','install','--frozen-lockfile','--ignore-scripts','--fetch-retries=0']
+          with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
+              for line in child.stdout:
+                  if re.search(rb'permission denied|access denied|EACCES|EPERM|forbidden|unauthorized|ERR_PNPM|integrity mismatch|HTTP [45]\d\d', line, re.I):
+                      child.kill()
+                      raise SystemExit('Dependency check failed')
+              if child.wait() or before != [p.read_bytes() for p in files]:
+                  raise SystemExit('Frozen installation failed or inputs changed')
+
+      - name: Validate the public configuration and build H5 once
+        working-directory: product
+        env:
+          FD_PUBLIC_URL: ${{ vars.FD_PUBLIC_URL }}
+          FD_PUBLIC_KEY: ${{ vars.FD_PUBLIC_KEY }}
+          FD_SITE_ORIGIN: ${{ vars.FD_SITE_ORIGIN }}
+          FD_CONFIG_SHA256: ${{ vars.FD_CONFIG_SHA256 }}
+          PAGES_BASE: ${{ steps.pages.outputs.base_url }}
+        run: |
+          import hashlib, os, re, subprocess
+          from pathlib import Path
+          keys = ('FD_PUBLIC_URL','FD_PUBLIC_KEY','FD_SITE_ORIGIN')
+          url, key, origin = values = [os.environ[k] for k in keys]
+          if not (re.fullmatch(r'https://[a-z0-9]+\.supabase\.co', url) and
+                  re.fullmatch(r'sb_publishable_[A-Za-z0-9_-]{16,}', key) and
+                  re.fullmatch(r'https://[a-z0-9][a-z0-9.-]+[a-z0-9]', origin) and origin != url and
+                  os.environ['PAGES_BASE'].rstrip('/') == origin + '/FoodDay' and
+                  hashlib.sha256(('\n'.join(values)+'\n').encode('utf-8')).hexdigest() == os.environ['FD_CONFIG_SHA256']):
+              raise SystemExit('Invalid public configuration, Pages path or configuration digest')
+          work = Path.cwd()
+          if (work/'dist').exists() or (work/'dist').is_symlink():
+              raise SystemExit('Pre-existing output')
+          # Allowlist only. No inherited runner credentials, database connection or GitHub token.
+          env = dict(PATH=os.environ['PATH'], HOME=os.environ['RUNNER_TEMP'], CI='true', LANG='C.UTF-8',
+                     UNI_CLI_CONTEXT=str(work), UNI_INPUT_DIR=str(work/'src'), UNI_OUTPUT_DIR=str(work/'dist/release'),
+                     UNI_DISABLE_UPDATE_CHECK='1', FOODDAY_LIVE='0', FOODDAY_FIXTURE='0', NO_COLOR='1', FD_RELEASE='1')
+          env.update(zip(keys, values))
+          def run(*args):
+              with subprocess.Popen(['node', *args], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
+                  for line in child.stdout:
+                      if re.search(rb'access (?:is )?denied|permission denied|EACCES|EPERM|forbidden|unauthorized|\[ERROR\]|build failed|security exception', line, re.I):
+                          child.kill()
+                          raise SystemExit('Build diagnostic; stopping')
+                  if child.wait():
+                      raise SystemExit('Build command failed: ' + args[0])
+          run('node_modules/vue-tsc/bin/vue-tsc.js','--noEmit')
+          run('node_modules/@dcloudio/vite-plugin-uni/bin/uni.js','build','-p','h5')
+          if not (work/'dist/release/index.html').is_file():
+              raise SystemExit('Missing H5 entry')
+          run('tools/pwa.mjs')
+
+      - name: Verify release files, public settings, PWA scope and artifact digest
+        id: verify
+        working-directory: product
+        env:
+          FD_PUBLIC_URL: ${{ vars.FD_PUBLIC_URL }}
+          FD_PUBLIC_KEY: ${{ vars.FD_PUBLIC_KEY }}
+          FD_SITE_ORIGIN: ${{ vars.FD_SITE_ORIGIN }}
+        run: |
+          import hashlib, json, os, re
+          from pathlib import Path
+          def require(ok, label):
+              if not ok: raise SystemExit('Release rejected: ' + label)
+          d = Path('dist/release')
+          base = '/FoodDay/'
+          require(d.is_dir() and not d.is_symlink() and not d.parent.is_symlink(), 'release path')
+          files = {}
+          for p in d.rglob('*'):
+              require(not p.is_symlink(), 'symlink')
+              if p.is_dir():
+                  require(p == d/'assets', 'unexpected directory')
+                  continue
+              require(p.is_file() and p.stat().st_nlink == 1, 'non-regular file or hard link')
+              files[p.relative_to(d).as_posix()] = p.read_bytes()
+          shell = {'index.html','manifest.webmanifest','sw.js','register.js','icon-192.png','icon-512.png','.nojekyll'}
+          require(shell <= files.keys() and files['.nojekyll'] == b'', 'site shell')
+          require(all(re.fullmatch(r'assets/[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(js|css|svg|png|jpg|webp|woff2?)', p)
+                      for p in files.keys()-shell), 'unexpected artifact')
+          require(all(b for p,b in files.items() if p != '.nojekyll'), 'empty artifact')
+          denied = re.compile(rb'service_role|sb_secret_|fd_sync|foodday:fixture|foodday:fe-g-internal|postgres(?:ql)?://|'
+                              rb'(?:database|postgres|supabase_db|db)[_-]?(?:password|pass)|pgpassword|jwt[_-]?secret|github[_-]?token|'
+                              rb'github_pat_|gh[pousr]_[A-Za-z0-9]{20,}|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+|'
+                              rb'-----BEGIN [^\r\n]*PRIVATE KEY|/foodday-v020-preview/|/home/runner/|[A-Z]:\\Users\\|sourceMappingURL=', re.I)
+          require(not any(denied.search(b) for b in files.values()), 'sensitive or non-release content')
+          url, key, origin = [os.environ[k] for k in ('FD_PUBLIC_URL','FD_PUBLIC_KEY','FD_SITE_ORIGIN')]
+          html = files['index.html'].decode()
+          require('connect-src '+url+';' in html and "script-src 'self'" in html and
+                  base+'register.js' in html and base+'manifest.webmanifest' in html, 'CSP or base path')
+          require(not re.search(r'<script\b(?![^>]*\bsrc=)', html, re.I), 'inline script')
+          refs = re.findall(r'''(?:src|href)=["']([^"']+)''', html)
+          require(all(p.startswith(base) and p[len(base):] in files for p in refs), 'broken path')
+          require(all(any(p.startswith(base+'assets/') and p.endswith(ext) for p in refs) for ext in ['.js','.css']), 'entry assets')
+          covers = {hashlib.sha256(p.read_bytes()).digest() for p in Path('src/assets/recipes').glob('*.svg')}
+          require(len(covers)==50 and covers <= {hashlib.sha256(b).digest() for p,b in files.items() if p.endswith('.svg')}, 'recipe covers')
+          manifest = json.loads(files['manifest.webmanifest'])
+          require(all(manifest[k]==base for k in ['id','scope','start_url']), 'manifest scope')
+          require({i['src'] for i in manifest['icons']}=={base+'icon-192.png',base+'icon-512.png'}, 'manifest icons')
+          require("register('"+base+"sw.js', {scope:'"+base+"'" in files['register.js'].decode(), 'worker scope')
+          paths = sorted(base+p for p in files.keys()-{'sw.js','.nojekyll'})
+          compact = json.dumps(paths,separators=(',',':'))
+          worker = Path('tools/worker.js').read_bytes()
+          h = hashlib.sha256(worker + compact.encode())
+          for p in paths: h.update(files[p[len(base):]])
+          prefix = 'foodday-full-020-'
+          version = prefix+h.hexdigest()[:16]
+          expected = f"const prefix='{prefix}', version='{version}', base={json.dumps(base)}, paths={compact};\n".encode()+worker
+          require(files['sw.js']==expected, 'worker cache contents')
+          js = b'\n'.join(b for p,b in files.items() if p.endswith('.js'))
+          require(all(v.encode() in js for v in (url,key,origin)), 'public config missing')
+          require(all(k in js for k in [b'api_write',b'fd_recipe',b'user_settings',b'foodday:full:v020:sync.v2:']), 'full release')
+          listing = ''.join(hashlib.sha256(b).hexdigest()+'  '+str(len(b))+'  '+p+'\n' for p,b in sorted(files.items()))
+          digest = hashlib.sha256(listing.encode()).hexdigest()
+          size = sum(map(len, files.values()))
+          summary = f"Source `{os.environ['SOURCE_SHA']}` | {len(files)} files | {size} bytes | PWA `{version}` | RELEASE_TREE_SHA256 `{digest}`"
+          print(summary)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print('### FoodDay V0.2.0 build\n'+summary, file=f)
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              print('summary='+summary, file=f)
+              print('site='+origin+base, file=f)
+
+      - name: Upload only the checked Pages directory
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          path: product/dist/release
+          include-hidden-files: true
+          retention-days: 1
+
+  deploy:
+    needs: build
+    if: >-
+      success() && needs.build.result == 'success' && github.event_name == 'workflow_dispatch' &&
+      github.repository == 'xun533772-afk/FoodDay' && github.ref == 'refs/heads/test/v020-full-h5-clean' &&
+      github.run_number == '1' && github.run_attempt == '1' && inputs.confirmation == 'PUBLISH_V020_ONCE'
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Deploy the verified Pages artifact once
+        id: deployment
+        uses: actions/deploy-pages@d6db9016c25eeee28fff84cfbc03adc079fcf2c5 # v4
+      - name: Report the actual Pages URL and build digest
+        shell: python3 -I -S {0}
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED_SITE: ${{ needs.build.outputs.site }}
+          BUILD_SUMMARY: ${{ needs.build.outputs.summary }}
+        run: |
+          import os
+          url = os.environ['PAGE_URL']
+          if not url or url.rstrip('/')+'/' != os.environ['EXPECTED_SITE'] or not os.environ['BUILD_SUMMARY']:
+              raise SystemExit('Unexpected post-deploy URL or missing summary; inspect deployment, do not retry')
+          report = '### FoodDay V0.2.0 Pages\n'+url+'\n\n'+os.environ['BUILD_SUMMARY']
+          print(report)
+          with open(os.environ['GITHUB_STEP_SUMMARY'],'a') as f: print(report, file=f)
