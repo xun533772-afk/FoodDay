@@ -18,9 +18,7 @@ jobs:
       github.event_name == 'push' && github.ref == 'refs/heads/test/v020-full-h5-clean' &&
       github.event.created == false && github.event.deleted == false && github.event.forced == false &&
       github.event.head_commit.id == github.sha && github.event.after == github.sha &&
-      github.run_number == '2' && github.run_attempt == '1' &&
-      github.event.before == '97fe4e9c5482faa9ec34f70ff0ba435d3c05ea0d' &&
-      github.event.head_commit.message == format('FULL020 {0}', github.event.before)
+      github.run_number == '5' && github.run_attempt == '1'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -38,6 +36,8 @@ jobs:
         env:
           EXPECTED_ID: ${{ vars.FD_020_REPO_ID }}
           PARENT: ${{ github.event.before }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          RECOVERY_PARENT: ${{ vars.FD_020_RECOVERY_PARENT }}
           INPUT_COMMIT: ${{ vars.FD_020_INPUT_COMMIT }}
           APPROVED_WORKFLOW: ${{ vars.FD_020_WORKFLOW_SHA256 }}
           WORKFLOW_SHA: ${{ github.workflow_sha }}
@@ -55,7 +55,9 @@ jobs:
           checks={
               'public-key-present': bool(values[1]),
               'repository-id': e.get('EXPECTED_ID')==e.get('GITHUB_REPOSITORY_ID')=='1500239666',
-              'verified-source-tip': e.get('INPUT_COMMIT')=='1cdd136c59eb3025861a3dc303d4cba6c69d7154' and e.get('PARENT')=='97fe4e9c5482faa9ec34f70ff0ba435d3c05ea0d',
+              'verified-source-tip': e.get('INPUT_COMMIT')=='1cdd136c59eb3025861a3dc303d4cba6c69d7154',
+              'exact-recovery-parent': bool(re.fullmatch(r'c26bfb9[0-9a-f]{33}',e.get('RECOVERY_PARENT',''))) and e.get('PARENT')==e.get('RECOVERY_PARENT'),
+              'approved-commit-message': e.get('COMMIT_MESSAGE')=='FULL020 RECOVERY 5',
               'workflow-revision': e.get('WORKFLOW_SHA')==e.get('GITHUB_SHA') and bool(re.fullmatch('[0-9a-f]{40}',e.get('GITHUB_SHA',''))) and bool(re.fullmatch('[0-9a-f]{64}',e.get('APPROVED_WORKFLOW',''))),
               'public-config-format': values[0]=='https://jyarvudduckmsmcdmcyt.supabase.co' and bool(re.fullmatch(r'sb_publishable_[a-zA-Z0-9_-]{16,}',values[1])) and values[2]=='https://xun533772-afk.github.io',
               'public-config-digest': cfg==e.get('FD_CONFIG_SHA256')=='bf06005027c4e967b126d4cb14c679f3555cda2c5ff22dc162d368d604d3329a',
@@ -70,7 +72,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           path: source
-          fetch-depth: 3
+          fetch-depth: 6
           persist-credentials: false
           submodules: false
           lfs: false
@@ -78,9 +80,10 @@ jobs:
           sparse-checkout: |
             /product/
             /.github/workflows/foodday-full-h5.yml
-      - name: Require exact failed predecessor, one workflow correction and a byte-exact product subtree
+      - name: Require exact recovery history and a byte-exact product subtree
         env:
           INPUT_COMMIT: ${{ vars.FD_020_INPUT_COMMIT }}
+          RECOVERY_PARENT: ${{ vars.FD_020_RECOVERY_PARENT }}
           APPROVED_WORKFLOW: ${{ vars.FD_020_WORKFLOW_SHA256 }}
         run: |
           set -euo pipefail
@@ -88,23 +91,35 @@ jobs:
           from pathlib import Path
           import os,hashlib,subprocess,re
           os.chdir("source")
-          def require(value):
-              if not value: raise SystemExit('Input check failed')
+          def require(value,label='product subtree'):
+              if not value: raise SystemExit('Input check failed: '+label)
           def git(*args): return subprocess.check_output(['git','--no-replace-objects',*args])
           def digest(b): return hashlib.sha256(b).hexdigest()
           head=os.environ['GITHUB_SHA']
           prior=os.environ['INPUT_COMMIT']
           wf='.github/workflows/foodday-full-h5.yml'
-          require(git('rev-parse','HEAD').decode().strip()==head)
+          require(git('rev-parse','HEAD').decode().strip()==head, 'checked-out revision')
           failed='97fe4e9c5482faa9ec34f70ff0ba435d3c05ea0d'
-          require(git('rev-list','--parents','-1',head).decode().split()==[head,failed])
-          require(git('rev-list','--parents','-1',failed).decode().split()==[failed,prior])
-          require(git('diff','--no-renames','--name-status',prior,failed).decode().split()==['A',wf])
+          bad4=os.environ['RECOVERY_PARENT']
+          require(re.fullmatch(r'c26bfb9[0-9a-f]{33}',bad4), 'pinned fourth predecessor')
+          require(git('rev-list','--parents','-1',head).decode().split()==[head,bad4], 'fifth direct parent')
+          prev4=git('rev-list','--parents','-1',bad4).decode().split()
+          require(len(prev4)==2 and prev4[0]==bad4 and re.fullmatch(r'83fd950[0-9a-f]{33}',prev4[1]), 'fourth history')
+          bad3=prev4[1]
+          prev=git('rev-list','--parents','-1',bad3).decode().split()
+          require(len(prev)==2 and prev[0]==bad3 and re.fullmatch(r'd365c42[0-9a-f]{33}',prev[1]), 'third history')
+          bad2=prev[1]
+          require(git('rev-list','--parents','-1',bad2).decode().split()==[bad2,failed], 'second history')
+          require(git('rev-list','--parents','-1',failed).decode().split()==[failed,prior], 'first history')
+          require(git('diff','--no-renames','--name-status',prior,failed).decode().split()==['A',wf], 'first file addition')
           require(git('ls-tree',failed,'--',wf).startswith(b'100644 blob '))
-          require(digest(git('cat-file','blob',failed+':'+wf))=='d9b7ab2e0d76de6247a78da33d19ea261f8162b6c98e6bf6980977accb528d79')
-          require(git('diff','--no-renames','--name-status',failed,head).decode().split()==['M',wf])
+          require(digest(git('cat-file','blob',failed+':'+wf))=='d9b7ab2e0d76de6247a78da33d19ea261f8162b6c98e6bf6980977accb528d79', 'first workflow bytes')
+          for before,after in [(failed,bad2),(bad2,bad3),(bad3,bad4),(bad4,head)]:
+              require(git('diff','--no-renames','--name-status',before,after).decode().split()==['M',wf], 'workflow-only correction')
+              require(git('ls-tree',after,'--',wf).startswith(b'100644 blob '))
           require(git('ls-tree',head,'--',wf).startswith(b'100644 blob '))
-          require(digest(git('cat-file','blob',head+':'+wf))==os.environ['APPROVED_WORKFLOW'])
+          require(digest(git('cat-file','blob',head+':'+wf))==os.environ['APPROVED_WORKFLOW'], 'approved current workflow bytes')
+          print('Exact recovery history and workflow bytes: PASS',flush=True)
           rows=[]
           for rec in git('ls-tree','-r','-z',head,'--','product').split(b'\0')[:-1]:
               meta,name=rec.split(b'\t',1)
