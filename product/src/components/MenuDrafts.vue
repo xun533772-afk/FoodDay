@@ -106,6 +106,7 @@ function cancel() {
   error.value = ''
 }
 function save() {
+  if (!editing.value || book.dialog || book.awaitingWorkspace) return
   try {
     const settings: Settings = { ...form.value, people: Number(form.value.people) }
     const draft = creating.value ? book.blankDraft() : book.current
@@ -125,12 +126,43 @@ function save() {
 }
 </script>
 <template>
-  <view class="page studio drafts-page">
-    <view class="eyebrow">采购准备 · {{ book.status ? '按账号同步' : '仅保存在本机' }}</view>
-    <view class="e-row">
-      <text class="title small-title">
-        {{ editing ? (creating ? '新建菜单' : '编辑菜单') : '采购清单' }}
-      </text>
+  <view v-if="app.tab === 'home'" class="preview-body">
+    <ShoppingList v-if="hasShopping">
+      <template #preview="{ rows, error, formatAmount }">
+        <text v-if="error" class="invalid">{{ error }}</text>
+        <template v-else-if="rows.length">
+          <text class="preview-count">共 {{ rows.length }} 项</text>
+          <view class="preview-items">
+            <view v-for="row in rows.slice(0, 4)" :key="row.key" class="preview-row" :class="{ checked: row.checked }">
+              <text class="check-mark" aria-hidden="true">{{ row.checked ? '✓' : '' }}</text>
+              <view class="food-symbol" :data-food="row.ingredientId" aria-hidden="true" />
+              <text class="preview-name">{{ row.name }}</text>
+              <text class="preview-amount">{{ formatAmount(row.planned ?? row.suggested, row.unit) }}</text>
+            </view>
+          </view>
+        </template>
+        <text v-else class="muted">当前没有采购项目。</text>
+      </template>
+    </ShoppingList>
+    <text v-else class="muted">选好菜后，这里会列出要买的食材。</text>
+  </view>
+  <view v-else-if="book.awaitingWorkspace" class="page empty">
+    首次读取完成后，就可以查看和编辑菜单与采购清单。
+  </view>
+  <view v-else class="page studio drafts-page">
+    <view class="screen-heading">
+      <view class="title-lockup">
+        <view class="glyph glyph-shopping" aria-hidden="true"><view /></view>
+        <text class="title small-title">{{ editing ? (creating ? '新建菜单' : '编辑菜单') : '采购清单' }}</text>
+      </view>
+      <view class="kitchen-art basket-art" aria-hidden="true">
+        <view class="herb" aria-hidden="true"><view /><view /><view /></view>
+        <view class="carrot" /><view class="carrot second" /><view class="tomato" />
+        <view class="basket" />
+      </view>
+    </view>
+    <view class="e-row draft-toolbar">
+      <view class="eyebrow draft-info">采购准备 · {{ book.status ? '账号菜单' : '仅保存在本机' }}</view>
       <button v-if="!editing" type="button" class="light-button new-draft" @click="start(true)">
         ＋ 新建菜单
       </button>
@@ -195,7 +227,7 @@ function save() {
       <view v-if="error" class="invalid">{{ error }}</view>
       <view class="e-actions">
         <button type="button" class="light-button" @click="book.guard(cancel)">取消</button
-        ><button type="button" class="primary save-draft" @click="save">保存菜单</button>
+        ><button type="button" class="primary save-draft" :disabled="!!book.dialog" @click="save">保存菜单</button>
       </view>
     </view>
     <view v-else class="draft-layout">
@@ -212,21 +244,23 @@ function save() {
             {{ d.id === book.current.id ? '● 当前菜单' : '切换菜单' }} · {{ d.items.length }} 道
           </text>
           <text class="strong">{{ d.name }}</text>
-          <text class="muted">{{ d.mealDate }} · {{ meals[d.mealType] }} · {{ d.people }} 人</text>
+          <text class="muted">{{ d.mealDate }} · {{ meals[d.mealType] }} · {{ d.people }} 人 · 食量 × {{ d.appetiteFactor }}</text>
         </button>
       </view>
       <view class="panel-card current-draft" :key="book.current.id">
-        <text class="section-title">{{ book.current.name }}</text>
-        <view class="control-hint">
-          {{ book.current.mealDate }} · {{ meals[book.current.mealType] }} ·
-          {{ book.menu.length }} 道菜 · {{ book.current.people }} 人 · 食量 ×
-          {{ book.current.appetiteFactor }}
-        </view>
-        <view v-if="!managing" class="e-options menu-tools">
-          <button type="button" class="edit-draft" @click="start()">编辑菜单</button>
-          <button v-if="book.menu.length" type="button" class="manage-link" @click="jump">
-            管理菜品（{{ book.menu.length }} 道）↓
-          </button>
+        <view class="draft-heading">
+          <text class="section-title">{{ book.current.name }}</text>
+          <view class="control-hint">
+            {{ book.current.mealDate }} · {{ meals[book.current.mealType] }} ·
+            {{ book.menu.length }} 道菜 · {{ book.current.people }} 人 · 食量 ×
+            {{ book.current.appetiteFactor }}
+          </view>
+          <view v-if="!managing" class="e-options menu-tools">
+            <button type="button" class="edit-draft" @click="start()">编辑菜单</button>
+            <button v-if="book.menu.length" type="button" class="manage-link" @click="jump">
+              管理菜品（{{ book.menu.length }} 道）↓
+            </button>
+          </view>
         </view>
         <view v-show="!managing">
           <ShoppingList v-if="hasShopping" @editing="shoppingEditing = $event" />
@@ -289,7 +323,9 @@ function save() {
             @remove="requestRemoval([item.recipeId])"
           />
         </view>
-        <view v-if="!book.menu.length" class="empty">还没有选菜。去菜谱页搜索并加入菜单。</view>
+        <view v-if="!book.menu.length" class="empty">
+          {{ hasShopping ? '当前只有额外购买项。选菜后会一起列出食材。' : '这份菜单还没有菜。选好菜后，这里会自动列出要买的食材。' }}
+        </view>
         <button
           v-if="!managing"
           type="button"
@@ -299,7 +335,7 @@ function save() {
             app.tab = 'recipes';
           "
         >
-          继续选菜
+          {{ book.menu.length ? '继续选菜' : '去菜谱选菜' }}
         </button>
         <view v-if="!managing" class="delete-zone">
           <button type="button" class="delete-draft" @click="requestDelete">删除整份菜单</button>

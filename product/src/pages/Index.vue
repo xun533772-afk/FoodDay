@@ -11,6 +11,10 @@ import { writer, type GatePhase } from '../services/writer'
 const phase = ref<GatePhase | 'waiting' | 'unavailable'>('waiting')
 const product = ref<InstanceType<typeof Product>>()
 function enter() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    phase.value = 'unsupported'
+    return
+  }
   phase.value = 'waiting'
   try {
     writer.start(navigator.locks, (value) => {
@@ -37,14 +41,18 @@ function resume(event: PageTransitionEvent) {
   if (event.persisted) window.location.reload()
 }
 onMounted(() => {
-  window.addEventListener('pagehide', leave)
-  window.addEventListener('pageshow', resume)
+  if (typeof window !== 'undefined') {
+    window.addEventListener('pagehide', leave)
+    window.addEventListener('pageshow', resume)
+  }
   enter()
 })
 onUnmounted(() => {
   leave()
-  window.removeEventListener('pagehide', leave)
-  window.removeEventListener('pageshow', resume)
+  if (typeof window !== 'undefined') {
+    window.removeEventListener('pagehide', leave)
+    window.removeEventListener('pageshow', resume)
+  }
 })
 onShow(() => product.value?.refreshPage())
 </script>
@@ -59,9 +67,9 @@ onShow(() => product.value?.refreshPage())
             phase === 'busy'
               ? '另一个窗口正在使用饭饭日记。请在该窗口继续，或关闭它后重试。'
               : phase === 'unsupported'
-                ? '当前浏览器不支持安全写入，仍可只读浏览公共菜谱。'
+                ? '当前环境不支持安全写入，仍可只读浏览公共菜谱。'
                 : phase === 'unavailable'
-                  ? '认证初始化失败。请核对站点配置后重新打开。'
+                  ? '暂时无法启动登录，请检查浏览器存储权限后重试。'
                   : '正在检查本机写入权限…'
           }}
         </text>
@@ -71,7 +79,11 @@ onShow(() => product.value?.refreshPage())
       </view>
       <view v-if="phase === 'unsupported' || phase === 'busy'" class="page">
         <text class="section-title">公共菜谱 · 只读</text>
-        <input v-model="term" placeholder="搜索菜名" aria-label="搜索公共菜谱">
+        <input v-model="term" class="search" placeholder="搜索菜名" aria-label="搜索公共菜谱">
+        <view v-if="!matches.length" class="empty" aria-live="polite">
+          没有找到匹配的菜名，试试更短的关键词。
+          <button type="button" class="light-button" @click="term = ''; selected = ''">清空搜索</button>
+        </view>
         <view v-for="dish in matches" :key="dish.id" class="panel-card">
           <button
             type="button"

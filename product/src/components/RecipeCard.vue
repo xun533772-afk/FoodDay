@@ -15,9 +15,12 @@ watch(() => props.coverUrl, () => { imageFailed.value = false })
     <view class="recipe-card-body">
       <view class="recipe-card-heading">
         <button type="button" class="recipe-name-button" @click="emit('open')"><text class="recipe-name">{{ recipe.name }}</text></button>
-        <button type="button" class="favorite-button" :aria-label="favorite ? '取消收藏' : '收藏'" @click="emit('favorite')">{{ favorite ? '♥' : '♡' }}</button>
+        <button type="button" class="favorite-button" :aria-pressed="favorite" :aria-label="favorite ? '取消收藏' : '收藏'" @click="emit('favorite')">{{ favorite ? '♥' : '♡' }}</button>
       </view>
-      <text class="recipe-meta">{{ recipe.category }} · {{ recipe.minutes }} 分钟 · {{ recipe.difficulty === 'easy' ? '简单' : '进阶' }}</text>
+      <view class="recipe-meta recipe-facts">
+        <text class="cook-time time-pill"><text class="clock-mark" aria-hidden="true" />{{ recipe.minutes }} 分钟</text>
+        <text class="recipe-kind">{{ recipe.category }} · {{ recipe.difficulty === 'easy' ? '简单' : '进阶' }}</text>
+      </view>
       <view class="tag-row compact-tags"><text v-for="tag in recipe.tags" :key="tag" class="tag-pill">{{ tag }}</text></view>
       <button type="button" class="menu-action" :class="selected ? 'menu-action-selected' : ''" @click="emit('menu')">{{ selected ? '已加入 · 移除' : '+ 加入菜单' }}</button>
     </view>

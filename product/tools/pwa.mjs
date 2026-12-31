@@ -1,5 +1,5 @@
 import { relative,resolve } from 'node:path'
-import { createHash } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { crc32, deflateSync } from 'node:zlib'
 
@@ -37,8 +37,8 @@ function icon(n) {
 }
 const out = 'dist/release/'
 const base = '/FoodDay/'
-const prefix = 'foodday-full-020-'
-if (process.cwd() !== (await import('node:url')).fileURLToPath(new URL('../',import.meta.url)).replace(/\/$/,'')) throw Error('Unexpected working directory')
+const build = randomUUID()
+if (resolve(process.cwd()) !== resolve((await import('node:url')).fileURLToPath(new URL('../',import.meta.url)))) throw Error('Unexpected working directory')
 const html = await readFile(`${out}index.html`,'utf8')
 if (!html.includes(`${base}assets/`) || !html.includes('</head>') || html.includes('manifest.webmanifest')) throw Error('Unexpected index')
 const diskPath = (url) => `${out}${url.slice(base.length)}`
@@ -52,18 +52,19 @@ await writeFile(
   `${out}manifest.webmanifest`,
   JSON.stringify({
     id: base,
-    name: '饭饭日记 · V0.2.0',
-    short_name: 'FoodDay V0.2.0',
+    name: '饭饭日记 · V0.2.1',
+    short_name: 'FoodDay',
     start_url: base,
     scope: base,
     display: 'standalone',
-    background_color: '#f8f5ee',
-    theme_color: '#365843',
+    background_color: '#F7F3EA',
+    theme_color: '#3F6B55',
     icons,
   }),
 )
-await writeFile(`${out}register.js`, `if ('serviceWorker' in navigator) navigator.serviceWorker.register('${base}sw.js', {scope:'${base}',updateViaCache:'none'}).catch(()=>console.warn('离线功能暂不可用'))`,{flag:'wx'})
-await writeFile(`${out}index.html`,html.replace('</head>',`<link rel="manifest" href="${base}manifest.webmanifest"><script defer src="${base}register.js"></script></head>`))
+const registration = await readFile(new URL('register.js', import.meta.url), 'utf8')
+await writeFile(`${out}register.js`, registration, { flag: 'wx' })
+await writeFile(`${out}index.html`,html.replace('</head>',`<meta name="foodday-build" content="${build}"><link rel="manifest" href="${base}manifest.webmanifest"><script defer src="${base}register.js"></script></head>`))
 await writeFile(`${out}.nojekyll`,'',{flag:'wx'})
 const paths = (await readdir(out,{recursive:true,withFileTypes:true})).filter(f=>f.isFile() && f.name!=='.nojekyll').map(f=>{
   const name= relative(out,resolve(f.parentPath,f.name)).replaceAll('\\','/')
@@ -71,12 +72,16 @@ const paths = (await readdir(out,{recursive:true,withFileTypes:true})).filter(f=
   return base+name
 }).sort()
 const worker = await readFile(new URL('worker.js', import.meta.url), 'utf8')
-const digest = createHash('sha256').update(worker).update(JSON.stringify(paths))
-for (const path of paths) digest.update(await readFile(diskPath(path)))
-const version = digest.digest('hex').slice(0, 16)
+const hashes = {}
+for (const path of paths) {
+  hashes[path] = createHash('sha256').update(await readFile(diskPath(path))).digest('hex')
+}
+const fingerprint = createHash('sha256').update(worker).update(JSON.stringify(hashes)).digest('hex').slice(0, 16)
+const version = `foodday-full-021-${fingerprint}`
 await writeFile(
-  `${diskPath(`${base}sw.js`)}`,
-  `const prefix='${prefix}', version='${prefix}${version}', base=${JSON.stringify(base)}, paths=${JSON.stringify(paths)};\n${worker}`,
+  diskPath(`${base}sw.js`),
+  `const {base,build,version,hashes}=${JSON.stringify({base,build,version,hashes})};\n${worker}`,
+  { flag: 'wx' },
 )
-console.log(`PWA ${version}, ${paths.length} static files`)
+console.log('PWA', build, version, paths.length, 'static files')
 

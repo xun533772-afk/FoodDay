@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { finalInput } from './final-input'
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRecipeStore } from '../recipe-store'
 import { exactUnits } from '../domain/ingredients'
 import {
@@ -12,6 +12,8 @@ import {
   type ShoppingRow,
 } from '../domain/shopping'
 const book = useRecipeStore()
+let mounted = true
+onUnmounted(() => { mounted = false })
 const emit = defineEmits<{ editing: [active: boolean] }>()
 const hidden = ref(false),
   expanded = ref(''),
@@ -22,21 +24,28 @@ const name = ref(''),
   amount = ref(''),
   unit = ref(exactUnits[0]),
   refresh = ref(0)
-const result = computed(() => {
+type ListResult = { draft: string; rows: ShoppingRow[]; generation: number; error?: string }
+const result = computed<ListResult>((previous) => {
+  const draft = book.current.id
   try {
     return {
+      draft,
       rows: shoppingRows(book.current),
       generation: refresh.value,
     }
   } catch {
-    return { rows: [], generation: refresh.value, error: '清单计算失败，请检查菜单快照和用量。' }
+    const rows = previous?.draft === draft ? previous.rows : []
+    return {
+      draft, rows, generation: refresh.value,
+      error: `清单计算失败，请检查菜品用量后重试。${rows.length ? '以下为上次清单，仅供查看。' : ''}`,
+    }
   }
 })
 const checked = computed(() => result.value.rows.filter((row) => row.checked).length)
 const groups = computed(() => {
   const map = new Map<string, ShoppingRow[]>()
   for (const row of result.value.rows) {
-    if (hidden.value && row.checked) continue
+    if (!result.value.error && hidden.value && row.checked) continue
     const group = map.get(row.group) ?? []
     group.push(row)
     map.set(row.group, group)
@@ -57,14 +66,20 @@ watch(
     expanded.value = ''
   },
 )
+let lastCheck: { key: string; time: number } | undefined
 function toggle(row: ShoppingRow) {
+  if (result.value.error || !result.value.rows.includes(row)) return
+  const time = Date.now()
+  if (lastCheck?.key === row.key && time >= lastCheck.time && time - lastCheck.time < 350) return
   if (
     book.saveDraft(
       updateLine(book.current, row, { checked: !row.checked }),
       row.checked ? '已取消勾选' : '已勾选，仅作清单核对',
     )
-  )
+  ) {
+    lastCheck = { key: row.key, time }
     reset()
+  }
 }
 function start(row?: ShoppingRow) {
   reset()
@@ -74,6 +89,7 @@ function start(row?: ShoppingRow) {
   } else add.value = true
 }
 function plan(row: ShoppingRow, restore = false) {
+  if (result.value.error || (!restore && edit.value !== row.key)) return
   try {
     if (!restore && !String(amount.value).trim()) throw Error('请填写计划数量')
     const draft = updateLine(book.current, row, { planned: restore ? null : Number(amount.value) })
@@ -83,6 +99,7 @@ function plan(row: ShoppingRow, restore = false) {
   }
 }
 function extras(remove?: string) {
+  if (result.value.error || (!remove && !add.value)) return
   try {
     const d = book.current,
       state = d.shopping ?? { marks: [], extras: [] }
@@ -108,8 +125,8 @@ function copy(uncheckedOnly = false) {
   )
   uni.setClipboardData({
     data: [book.current.name, ...lines].join('\n'),
-    success: () => book.notify(uncheckedOnly ? '已复制未勾选项目' : '已复制全部可见项目'),
-    fail: () => book.notify('复制失败，请检查剪贴板权限'),
+    success: () => mounted && book.notify(uncheckedOnly ? '已复制未勾选项目' : '已复制全部可见项目'),
+    fail: () => mounted && book.notify('复制失败，请检查剪贴板权限'),
   })
 }
 function clearAll() {
@@ -138,9 +155,8 @@ function clearAll() {
   )
 }
 function reload() {
-  reset()
   refresh.value++
-  book.notify(result.value.error ?? '已按当前菜单重新生成，未变项目保留勾选')
+  book.notify(result.value.error ?? (result.value.rows.length ? '已按当前菜单刷新，未变项目保留勾选' : '当前没有采购项目'))
 }
 watch(
   () => add.value || !!edit.value,
@@ -148,21 +164,23 @@ watch(
 )
 </script>
 <template>
-  <view class="shopping-list">
+  <slot v-if="$slots.preview" name="preview" :format-amount="fmt" :rows="result.rows" :error="result.error" />
+  <view v-else class="shopping-list">
     <view class="shop-summary">
-      <view class="e-row">
-        <text class="strong">已核对 {{ checked }} / {{ result.rows.length }} 项</text>
+      <view class="summary-count">
+        <view class="glyph glyph-list" aria-hidden="true" />
+        <text>共 {{ result.rows.length }} 项</text>
+      </view>
+      <view class="summary-done">
+        <view class="summary-label"><view class="glyph glyph-shopping" aria-hidden="true"><view /></view>已核对</view>
+        <text class="strong">{{ checked }} / {{ result.rows.length }} 项</text>
       </view>
       <view class="progress-track">
         <view :style="{ width: `${(checked / (result.rows.length || 1)) * 100}%` }" />
       </view>
-      <view class="control-hint">
-        尚未接入库存 ·
-        按总需求建议采购。勾选仅供核对，不记账、不入库。来源或用量变化会重置对应勾选和计划。
-      </view>
     </view>
     <view class="e-options shop-tools">
-      <button type="button" class="regenerate" @click="reload">刷新清单</button>
+      <button type="button" class="regenerate" @click="reload">{{ result.error ? '重试计算' : '刷新清单' }}</button>
       <template v-if="!result.error">
         <button
           type="button"
@@ -172,27 +190,10 @@ watch(
         >
           {{ hidden ? '显示全部' : '隐藏已勾选' }}
         </button>
-        <button type="button" :disabled="!groups.length" class="copy-all" @click="copy(false)">
-          复制全部项目
-        </button><button
-          type="button"
-          :disabled="!groups.length"
-          class="copy-unchecked"
-          @click="copy(true)"
-        >
-          仅复制未勾选
-        </button><button
-          type="button"
-          :disabled="!groups.length"
-          class="clear-all"
-          @click="clearAll"
-        >
-          清空全部项目
-        </button>
         <button type="button" class="extra-start" @click="start()">＋ 额外购买</button>
       </template>
     </view>
-    <view v-if="add" class="shop-detail">
+    <view v-if="add && !result.error" class="shop-detail">
       <input
         v-model="name"
         @blur="name = finalInput($event, name)"
@@ -219,11 +220,14 @@ watch(
         ><button type="button" class="chosen extra-save" @click="extras()">加到清单</button>
       </view>
     </view>
-    <view v-if="result.error" class="invalid">{{ result.error }}</view>
+    <view v-if="result.error" class="invalid" aria-live="assertive">{{ result.error }}</view>
     <view v-else-if="!result.rows.length" class="control-hint">
-      清单已清空。调整菜品或用量后将重新计算。
+      当前没有采购项目。调整菜品或用量后会重新计算，也可以添加额外购买项。
     </view>
     <view v-else-if="!groups.length" class="control-hint">已全部核对，点「显示全部」查看。</view>
+    <view v-if="groups.length" class="group-counts">
+      <text v-for="group in groups" :key="group.label">{{ group.label }}（{{ group.rows.length }}）</text>
+    </view>
     <view class="shop-groups">
       <view v-for="group in groups" :key="group.label" class="shop-group">
         <view class="shop-label">{{ group.label }} · {{ group.rows.length }}</view>
@@ -237,10 +241,12 @@ watch(
             <button
               type="button"
               class="shop-check"
+              :aria-pressed="row.checked"
+              :disabled="!!result.error"
               :aria-label="(row.checked ? '取消勾选' : '勾选') + row.name"
               @click="toggle(row)"
             >
-              <text>{{ row.checked ? '✓' : '' }}</text>
+              <text class="check-mark">{{ row.checked ? '✓' : '' }}</text>
             </button>
             <button
               type="button"
@@ -250,10 +256,13 @@ watch(
                 reset();
               "
             >
-              <view class="e-row">
-                <text class="shop-name">{{ row.name }}</text>
+              <view class="e-row shop-values">
+                <view class="shop-ingredient">
+                  <view class="food-symbol" :data-food="row.ingredientId" aria-hidden="true" />
+                  <text class="shop-name">{{ row.name }}</text>
+                </view>
                 <text class="shop-qty">
-                  {{ row.planned === null ? '建议' : '计划' }}
+                  <text class="quantity-label">{{ row.planned === null ? '建议' : '计划' }}</text>
                   {{ fmt(row.planned ?? row.suggested, row.unit) }}
                 </text>
               </view>
@@ -288,7 +297,7 @@ watch(
                 {{ fmt(row.suggested, row.unit) }}
               </view>
             </template>
-            <view v-if="edit === row.key">
+            <view v-if="!result.error && edit === row.key">
               计划采购（{{ row.unit }}）<input
                 type="digit"
                 class="plan-amount"
@@ -302,7 +311,7 @@ watch(
                 ><button type="button" class="chosen plan-save" @click="plan(row)">保存计划</button>
               </view>
             </view>
-            <view v-else class="e-options">
+            <view v-else-if="!result.error" class="e-options">
               <button
                 v-if="exactUnits.includes(row.unit)"
                 type="button"
@@ -322,6 +331,20 @@ watch(
           </view>
         </view>
       </view>
+    </view>
+    <view v-if="!result.error" class="e-options shop-tools secondary-tools">
+      <button type="button" :disabled="!groups.length" class="copy-all" @click="copy(false)">
+        复制全部项目
+      </button>
+      <button type="button" :disabled="!groups.length" class="copy-unchecked" @click="copy(true)">
+        仅复制未勾选
+      </button>
+      <button type="button" :disabled="!groups.length" class="clear-all" @click="clearAll">
+        清空全部项目
+      </button>
+    </view>
+    <view class="control-hint shop-policy">
+      尚未接入库存 · 按总需求建议采购。勾选仅供核对，不记账、不入库。来源或用量变化会重置对应勾选和计划。
     </view>
   </view>
 </template>

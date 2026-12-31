@@ -43,7 +43,7 @@ const labels: Record<string, string> = {
   syncing: '同步中',
   synced: '已同步',
   editing: '正在编辑，稍后请刷新',
-  retry: '暂时无法同步，原请求已保留',
+  retry: '同步未完成，已保留本机内容，请检查网络后重试',
   receipt: '回执异常，保留原请求',
   auth: '请重新登录原账号',
   conflict: '版本或请求冲突，已暂停',
@@ -131,7 +131,16 @@ export function recipeStoreFor(connect: (owner: string, active: () => boolean) =
       body: string,
       actions: NonNullable<typeof dialog.value>['actions'],
     ) {
-      dialog.value = { title, body, actions }
+      const generation = epoch
+      dialog.value = {
+        title, body,
+        actions: actions.map(action => ({
+          ...action,
+          run: () => {
+            if (generation === epoch) action.run()
+          },
+        })),
+      }
     }
     function guard(run: () => void) {
       if (!dirty.value) return run()
@@ -227,16 +236,28 @@ export function recipeStoreFor(connect: (owner: string, active: () => boolean) =
     }
     const editingMenu = ref(false)
     const status = ref<Status | null>(null)
-    const syncText = computed(() =>
-      status.value
-        ? `${labels[status.value.phase] ?? '待核对'} · 已成功待核对 ${status.value.confirmed} · 待发送 ${status.value.pending}`
-        : '',
-    )
+    const awaitingWorkspace = computed(() => !!owner.value && !status.value?.ready)
+    const syncText = computed(() => {
+      const state = status.value
+      if (!state) return warning.value
+      const { phase, pending, confirmed } = state
+      if (!state.ready) {
+        if (phase === 'local' || phase === 'syncing') return '正在读取账号的菜单、收藏和采购清单…'
+        if (phase === 'offline') return '当前离线，请联网后完成首次读取。'
+        if (phase === 'retry') return '账号数据读取失败，请检查网络后重试。'
+      }
+      return [
+        labels[phase] ?? '待核对',
+        pending ? `本机已保存，${pending} 项待同步` : '',
+        confirmed ? `${confirmed} 项已提交，等待核对` : '',
+      ].filter(Boolean).join(' · ')
+    })
     let link: ReturnType<typeof openSync> | undefined,
       epoch = 0,
       previewed = false
     function shutdown() {
       epoch++
+      clearTimeout(timer)
       link?.close()
       link = undefined
       blocked.value = true
@@ -307,7 +328,10 @@ export function recipeStoreFor(connect: (owner: string, active: () => boolean) =
         notify('副本异常，原记录已保留')
       }
     }
+    let lastDish = '', lastTap = 0, lastRandomTap: number | undefined
     function load() {
+      lastDish = ''
+      lastRandomTap = undefined
       editingMenu.value = false
       link?.close()
       link = undefined
@@ -325,14 +349,17 @@ export function recipeStoreFor(connect: (owner: string, active: () => boolean) =
       switchLibrary('all')
       warning.value = ''
       blocked.value = false
-      const { people, appetite } = defaults()
-      space.value = initialSpace(owner.value, people, appetite)
+      const prefs = defaults()
+      people.value = String(prefs.people)
+      appetite.value = prefs.appetite
+      portion.value = 1
+      space.value = initialSpace(owner.value, prefs.people, prefs.appetite)
       try {
         if (app.recoveryPending) {
           blocked.value = true
           return
         }
-        const stored = localWorkspace(owner.value).load(people, appetite)
+        const stored = localWorkspace(owner.value).load(prefs.people, prefs.appetite)
         space.value = stored.data
         warning.value = stored.warning
         const who = owner.value
@@ -533,12 +560,7 @@ export function recipeStoreFor(connect: (owner: string, active: () => boolean) =
         notify('用量异常，请核对菜单')
         return false
       }
-      if (
-        link &&
-        (d.ownerId !== owner.value ||
-          d.id !== current.value.id ||
-          d.version < current.value.version)
-      ) {
+      if (d.ownerId !== owner.value || d.id !== current.value.id || d.version < current.value.version) {
         notify('当前菜单已变化，请重新选择')
         return false
       }
@@ -546,6 +568,7 @@ export function recipeStoreFor(connect: (owner: string, active: () => boolean) =
       return commit({ ...space.value, drafts }, feedback)
     }
     function createDraft(d: Draft) {
+      if (d.ownerId !== owner.value || space.value.drafts.some(row => row.id === d.id)) return false
       return commit(
         { ...space.value, drafts: [...space.value.drafts, d], current: d.id },
         '已新建菜单',
@@ -641,8 +664,16 @@ export function recipeStoreFor(connect: (owner: string, active: () => boolean) =
     function changeMenu(id: string, detail = false) {
       const d = current.value,
         existing = d.items.find((i) => i.recipeId === id)
+      // The card toggles from add to remove in place. Ignore a second tap on that same control.
+      const control = `${d.id}:${id}:${detail}`
+      const now = Date.now()
+      if (control === lastDish && now >= lastTap && now - lastTap < 350) return
+      function rememberTap() {
+        lastDish = control
+        lastTap = now
+      }
       if (!detail && existing) {
-        saveDraft(removeDish(d, id))
+        if (saveDraft(removeDish(d, id), '已从当前菜单移除')) rememberTap()
         return
       }
       const r = existing?.snapshot ?? sourceFor(id)
@@ -655,7 +686,7 @@ export function recipeStoreFor(connect: (owner: string, active: () => boolean) =
         if (!r) return
         const p = detail ? portion.value : 1
         const updated = existing ? setPortion(next, id, p) : addDish(next, r, p)
-        if (saveDraft(updated)) notify(existing ? '已更新当前菜单份量' : '已加入当前菜单')
+        if (saveDraft(updated, existing ? '已更新当前菜单份量' : '已加入当前菜单')) rememberTap()
       }
       if (!detail) return finish(d)
       const settings: Partial<Settings> = {}
@@ -677,6 +708,8 @@ export function recipeStoreFor(connect: (owner: string, active: () => boolean) =
       scroll()
     }
     function randomRecipe() {
+      const now = Date.now()
+      if (lastRandomTap !== undefined && now >= lastRandomTap && now - lastRandomTap < 350) return
       const choices = candidates.value
       if (!choices.length) {
         notify('没有可再加入的菜谱，请放宽筛选条件')
@@ -684,11 +717,15 @@ export function recipeStoreFor(connect: (owner: string, active: () => boolean) =
       }
       const choice = recommendRecipes(choices)[0].recipe
       changeMenu(choice.id)
-      if (picked.value.includes(choice.id)) notify(`已加入菜单 · ${choice.name}`)
+      if (picked.value.includes(choice.id)) {
+        lastRandomTap = now
+        notify(`已加入菜单 · ${choice.name}`)
+      }
     }
     return {
       editingMenu,
       status,
+      awaitingWorkspace,
       syncText,
       shutdown,
       refresh,

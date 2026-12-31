@@ -9,12 +9,15 @@ const activeMore = computed(() => expanded.value || book.min || book.max || book
 </script>
 <template>
   <view class="filters-panel">
-    <input v-model="book.query" class="search" placeholder="搜索菜名、食材或别名" confirm-type="search" />
-    <view class="tag-row categories">
+    <view class="search-wrap">
+      <view class="glyph glyph-search" aria-hidden="true" />
+      <input v-model="book.query" class="search" aria-label="搜索菜名、食材或别名" placeholder="搜索菜名、食材或别名" confirm-type="search" />
+    </view>
+    <view class="tag-row categories" aria-label="菜谱分类">
       <button type="button" class="filter-chip" :class="{chosen: !book.category}" @click="book.category=null">全部</button>
       <button type="button" v-for="item in recipeCategories" :key="item" class="filter-chip" :class="{chosen: book.category===item}" @click="book.category=item">{{item}}</button>
     </view>
-    <view class="tag-row shortcuts">
+    <view class="tag-row shortcuts" aria-label="快捷筛选">
       <button type="button" v-if="book.library!=='favorites'" class="filter-chip" :class="{chosen:book.onlyFavorites}" @click="book.onlyFavorites=!book.onlyFavorites">♡ 收藏</button>
       <button type="button" v-for="tag in ['快手','减脂']" :key="tag" class="filter-chip" :class="{chosen:book.tags.includes(tag)}" @click="book.toggleTag(tag)">{{tag}}</button>
       <button type="button" class="filter-chip more-filters" :class="{chosen:activeMore}" @click="expanded=!expanded">{{ expanded ? '收起' : '更多筛选' }}</button>
